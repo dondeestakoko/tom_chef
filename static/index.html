@@ -273,9 +273,9 @@
       }
     }
 
-    // Native browser speech synthesis fallback (French, MALE voice, natural relaxed phonetics)
+    // Native browser speech synthesis fallback (French, strictly MALE voice, natural relaxed phonetics)
     function speakBrowserFallback(text) {
-      if (!('speechSynthesis' in window) || !text) {
+      if (!('speechSynthesis' in window) || !text || text.startsWith("⚠️")) {
         isTomSpeaking = false;
         setVideoState("smoking");
         return;
@@ -298,16 +298,16 @@
 
         const utterance = new SpeechSynthesisUtterance(clean);
         utterance.lang = "fr-FR";
-        utterance.pitch = 0.9;  // Relaxed male pitch
-        utterance.rate = 0.85;  // Relaxed cadence
+        utterance.pitch = 0.65;  // Force deep masculine pitch (never woman)
+        utterance.rate = 0.88;   // Relaxed cadence
 
-        // Prioritize French MALE voice
+        // Prioritize French MALE voice strictly
         const voices = window.speechSynthesis.getVoices();
         const frenchVoices = voices.filter(v => v.lang && v.lang.startsWith("fr"));
         if (frenchVoices.length > 0) {
           const maleVoice = frenchVoices.find(v => 
-            /male|homme|thomas|nicolas|paul|alain|guy|claude/i.test(v.name)
-          ) || frenchVoices.find(v => !/female|femme|amelie|hortense|julie|virginie/i.test(v.name));
+            /male|homme|thomas|nicolas|paul|alain|guy|claude|mathieu|antoine|bruno|louis|bernard/i.test(v.name)
+          ) || frenchVoices.find(v => !/female|femme|amelie|hortense|julie|virginie|audrey|marie|claire|alice|celine|denise|charlotte/i.test(v.name));
           if (maleVoice) {
             utterance.voice = maleVoice;
           }
@@ -369,7 +369,10 @@
 
         try {
           // Call server to start
-          const res = await fetch("/api/call/start", { method: "POST" });
+          const res = await fetch("/api/call/start?action=start", { 
+            method: "POST",
+            headers: { "x-route-path": "/api/call/start" }
+          });
           if (res.ok) {
             const data = await res.json();
             if (data.text || data.tom_text) {
@@ -415,7 +418,10 @@
       let farewellAudio = "";
 
       try {
-        const res = await fetch("/api/call/end", { method: "POST" });
+        const res = await fetch("/api/call/end?action=end", { 
+          method: "POST",
+          headers: { "x-route-path": "/api/call/end" }
+        });
         if (res.ok) {
           const data = await res.json();
           farewellText = data.text || data.tom_text || farewellText;
@@ -559,9 +565,12 @@
 
       try {
         const base64Audio = await blobToBase64(blob);
-        const res = await fetch("/api/call/turn", {
+        const res = await fetch("/api/call/turn?action=turn", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Content-Type": "application/json",
+            "x-route-path": "/api/call/turn"
+          },
           body: JSON.stringify({ audio_base64: base64Audio, filename: "speech.webm" })
         });
 
@@ -585,7 +594,15 @@
       }
       if (tomReply) {
         addCaption("Tom", tomReply);
-        playTomVoice(replyAudio, tomReply);
+        if (!tomReply.startsWith("⚠️")) {
+          playTomVoice(replyAudio, tomReply);
+        } else {
+          isTomSpeaking = false;
+          setVideoState("smoking");
+          animateWaves(false);
+          statusBadge.textContent = "Erreur serveur (voir ci-dessus)";
+          statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/40";
+        }
       }
     }
 
@@ -621,9 +638,12 @@
       let replyAudio = "";
 
       try {
-        const res = await fetch("/api/call/turn", {
+        const res = await fetch("/api/call/turn?action=turn", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Content-Type": "application/json",
+            "x-route-path": "/api/call/turn"
+          },
           body: JSON.stringify({ text: msg })
         });
 
@@ -642,7 +662,15 @@
 
       if (tomReply) {
         addCaption("Tom", tomReply);
-        playTomVoice(replyAudio, tomReply);
+        if (!tomReply.startsWith("⚠️")) {
+          playTomVoice(replyAudio, tomReply);
+        } else {
+          isTomSpeaking = false;
+          setVideoState("smoking");
+          animateWaves(false);
+          statusBadge.textContent = "Erreur serveur (voir ci-dessus)";
+          statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/40";
+        }
       }
     }
 

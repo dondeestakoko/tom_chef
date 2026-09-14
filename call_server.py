@@ -5,11 +5,48 @@ from fastapi import FastAPI, Request, UploadFile, File
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp, Scope, Receive, Send
 from chef_tom import ChefTom
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = FastAPI(title="Appel avec Chef Tom")
+
+class VercelPathMiddleware:
+    """Ensures requests rewritten by Vercel to api/index.py are dispatched to the right endpoint."""
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send):
+        if scope["type"] == "http":
+            headers = dict(scope.get("headers", []))
+            matched = (
+                headers.get(b"x-route-path")
+                or headers.get(b"x-matched-path")
+                or headers.get(b"x-vercel-matched-path")
+                or headers.get(b"x-forwarded-uri")
+                or headers.get(b"x-original-uri")
+                or headers.get(b"x-rewrite-url")
+            )
+            if matched:
+                path_str = matched.decode("utf-8")
+                if "?" in path_str:
+                    path_str = path_str.split("?", 1)[0]
+                scope["path"] = path_str
+            else:
+                raw_path = scope.get("path", "")
+                query = scope.get("query_string", b"").decode("utf-8")
+                if "action=turn" in query:
+                    scope["path"] = "/api/call/turn"
+                elif "action=start" in query:
+                    scope["path"] = "/api/call/start"
+                elif "action=end" in query:
+                    scope["path"] = "/api/call/end"
+                elif "action=health" in query:
+                    scope["path"] = "/api/health"
+        await self.app(scope, receive, send)
+
+app.add_middleware(VercelPathMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,6 +69,22 @@ if os.path.exists(GIFS_DIR):
 # Chef Tom instance (Groq openai/gpt-oss-20b + 60% pitch male voice)
 chef = ChefTom(pitch="+60Hz")
 
+# Preload greeting MP3 as base64 so start_call returns it directly in memory
+GREETING_AUDIO_B64 = ""
+for g_candidate in [
+    os.path.join(STATIC_DIR, "tom_greeting.mp3"),
+    os.path.join(BASE_DIR, "public", "tom_greeting.mp3"),
+    os.path.join(BASE_DIR, "static", "tom_greeting.mp3")
+]:
+    if os.path.exists(g_candidate):
+        try:
+            with open(g_candidate, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+                GREETING_AUDIO_B64 = f"data:audio/mp3;base64,{b64}"
+                break
+        except Exception:
+            pass
+
 
 @app.get("/", response_class=HTMLResponse)
 async def get_call_ui():
@@ -43,6 +96,9 @@ async def get_call_ui():
 
 @app.get("/health")
 @app.get("/api/health")
+@app.get("/api/index.py/health")
+@app.get("/api/index.py")
+@app.get("/index.py")
 async def health_check():
     key = os.getenv("GROQ_API_KEY", "")
     return {
@@ -55,6 +111,7 @@ async def health_check():
 
 @app.get("/tom_greeting.mp3")
 @app.get("/api/tom_greeting.mp3")
+@app.get("/api/index.py/tom_greeting.mp3")
 async def get_tom_greeting_file():
     for candidate in [
         os.path.join(STATIC_DIR, "tom_greeting.mp3"),
@@ -68,6 +125,8 @@ async def get_tom_greeting_file():
 
 @app.post("/api/call/start")
 @app.post("/call/start")
+@app.post("/api/index.py/call/start")
+@app.post("/api/index.py/start")
 async def start_call():
     """Starts call and returns Tom's audio greeting."""
     chef.reset_history()
@@ -76,8 +135,8 @@ async def start_call():
     )
     chef.history.append({"role": "assistant", "content": greeting_text})
 
-    # Use pre-rendered French male voice HenriNeural audio
-    audio_data_url = "/tom_greeting.mp3"
+    # Return base64 directly so client doesn't need to do another HTTP fetch
+    audio_data_url = GREETING_AUDIO_B64 or "/tom_greeting.mp3"
     return {
         "text": greeting_text,
         "audio_url": audio_data_url
@@ -86,6 +145,10 @@ async def start_call():
 
 @app.post("/api/call/turn")
 @app.post("/call/turn")
+@app.post("/api/index.py/call/turn")
+@app.post("/api/index.py/turn")
+@app.post("/api/index.py")
+@app.post("/index.py")
 async def call_turn(request: Request):
     """Processes user speech from microphone or text turn and returns Tom's short spoken response."""
     try:
@@ -184,6 +247,8 @@ async def call_turn(request: Request):
 
 @app.post("/api/call/end")
 @app.post("/call/end")
+@app.post("/api/index.py/call/end")
+@app.post("/api/index.py/end")
 async def end_call():
     """Hangs up the call."""
     farewell = "Allez, je file fumer chef ! À plus papi !"

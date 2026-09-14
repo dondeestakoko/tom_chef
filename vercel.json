@@ -3,7 +3,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "includeFiles": "knowledge/**,prompts/**,persona.json"
+      "includeFiles": "knowledge/**,prompts/**,persona.json,public/**,static/**"
     }
   },
   "rewrites": [
