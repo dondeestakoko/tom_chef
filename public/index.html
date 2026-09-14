@@ -364,8 +364,8 @@
         statusBadge.textContent = "Connexion...";
         statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
 
-        let greetingText = "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeefff, je fume là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !";
-        let greetingAudio = "";
+        let greetingText = "Sawa di khap ! Allô chef, je fume un truc là... Dis-moi papi !";
+        let greetingAudio = "/tom_greeting.mp3";
 
         try {
           // Call server to start
@@ -411,7 +411,7 @@
       statusBadge.textContent = "Appel terminé";
       statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700";
 
-      let farewellText = "Allez, je file fumer cheeeeeeeeeeeeeeeeeeefff ! À plus paaaaaaaaapppppppiiiiiiiiii !";
+      let farewellText = "Allez, je file fumer chef ! À plus papi !";
       let farewellAudio = "";
 
       try {
@@ -547,7 +547,7 @@
       formData.append("audio", blob, "speech.webm");
 
       let userText = "";
-      let tomReply = "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !";
+      let tomReply = "Tranquille papi, chef !";
       let replyAudio = "";
 
       try {
@@ -600,7 +600,7 @@
       addCaption("Toi", msg);
 
       statusBadge.textContent = "Tom réfléchit...";
-      let tomReply = "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !";
+      let tomReply = "Tranquille papi, chef !";
       let replyAudio = "";
 
       try {

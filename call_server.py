@@ -68,8 +68,7 @@ async def start_call():
     """Starts call and returns Tom's audio greeting."""
     chef.reset_history()
     greeting_text = (
-        "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeeeeeeeeeeeeefff, "
-        "je fume un truc là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !"
+        "Sawa di khap ! Allô chef, je fume un truc là... Dis-moi papi !"
     )
     chef.history.append({"role": "assistant", "content": greeting_text})
 
@@ -102,7 +101,7 @@ async def call_turn(audio: UploadFile = File(...)):
                 user_transcript = ""
 
         if not user_transcript.strip():
-            fallback_msg = "Je fume là cheeeeeeeeeeeeeeeeeeefff..."
+            fallback_msg = "Je fume là chef..."
             audio_data_url = await chef.speak_to_base64_async(fallback_msg)
             return {
                 "user_text": "(bruit / silence)",
@@ -130,7 +129,7 @@ async def call_turn(audio: UploadFile = File(...)):
 
     except Exception as e:
         print(f"[Call Turn Error] {e}")
-        safe_reply = "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !"
+        safe_reply = "Tranquille papi, chef !"
         return {
             "user_text": "...",
             "tom_text": safe_reply,
@@ -143,7 +142,7 @@ async def call_turn(audio: UploadFile = File(...)):
 @app.post("/call/end")
 async def end_call():
     """Hangs up the call."""
-    farewell = "Allez, je file fumer cheeeeeeeeeeeeeeeeeeefff ! À plus paaaaaaaaapppppppiiiiiiiiii !"
+    farewell = "Allez, je file fumer chef ! À plus papi !"
     audio_data_url = ""
     try:
         audio_data_url = await chef.speak_to_base64_async(farewell)

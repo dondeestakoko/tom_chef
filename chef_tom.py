@@ -28,26 +28,31 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def prepare_phonetics_for_speech(text: str) -> str:
     """
-    Transforms Tom's text into clean phonetic French pronunciation:
-    - cheeeeeeeeeeeeeeeeeeefff -> Chèèèèèfe !
-    - paaaaaaaaapppppppiiiiiiiiii -> Paaaapiiii !
-    - sawa di khaaaaaaaaaaaaaaap -> Sa-waa-dii-kaaap !
-    - Strips all HTML/markdown balises completely.
+    Cleans text for natural speech synthesis without repeated letters:
+    - Removes markdown/HTML tags
+    - Collapses any repeated letters (e.g. cheeeef -> chèfe, khaaaap -> khap)
+    - Pronounces 'chef' cleanly as 'Chèfe' (soft French ending)
+    - Pronounces Thai greeting as 'Sawadi kap'
+    - Preserves natural laughter like 'Ahaha !' or 'Hahaha !'
     """
     clean = re.sub(r"<[^>]+>", "", text)
     clean = clean.replace("*", "").replace("#", "").replace("_", "").replace("`", "")
 
-    # Elongate chef
-    clean = re.sub(r"\bch[eéè]{2,}f+\b|\bchef\b(?=\s*!)?", "Chèèèèèfe !", clean, flags=re.IGNORECASE)
+    # Collapse repeated letters (e.g. eeeee -> e, aaaaa -> a)
+    clean = re.sub(r"([a-zA-Zàâäéèêëîïôöùûüç])\1{2,}", r"\1", clean)
 
-    # Elongate papi
-    clean = re.sub(r"\bp[aáà]{2,}p+i+\b|\bpapi\b(?=\s*!)?", "Paaaapiiii !", clean, flags=re.IGNORECASE)
+    # Clean Thai greeting
+    clean = re.sub(r"\bsawa\s*di\s*kh[a-z]+\b", "Sawadi kap", clean, flags=re.IGNORECASE)
 
-    # Elongate sawa di khap
-    clean = re.sub(r"sawa\s*di\s*kh[a-z]+", "Sa-waa-dii-kaaap !", clean, flags=re.IGNORECASE)
+    # Clean chef (Chèfe gives soft natural ending without repeated letters)
+    clean = re.sub(r"\bch[eéè]+f+\b", "Chèfe", clean, flags=re.IGNORECASE)
+
+    # Clean papi
+    clean = re.sub(r"\bp[aáà]+p+i+\b", "Papi", clean, flags=re.IGNORECASE)
 
     clean = re.sub(r"\s+", " ", clean).strip()
     return clean
+
 
 
 class ChefTom:
@@ -185,7 +190,7 @@ class ChefTom:
         transcription = self.client.audio.transcriptions.create(
             file=audio_tuple,
             model=self.whisper_model,
-            prompt="Chef Tom, restaurant, pâtisserie, bonjour, sawadee khrap, croissants, chef, papi",
+            prompt="Chef Tom, restaurant, pâtisserie, bonjour, sawa di khap, blague, humour, rire, femmes, meufs, croissants, chef, papi",
             language="fr",
             temperature=0.0
         )
