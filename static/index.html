@@ -16,114 +16,124 @@
     }
     @keyframes pulse-ring {
       0% { transform: scale(0.95); opacity: 0.8; }
-      50% { transform: scale(1.1); opacity: 0.25; }
+      50% { transform: scale(1.08); opacity: 0.25; }
       100% { transform: scale(0.95); opacity: 0.8; }
     }
     .speaking-glow {
-      box-shadow: 0 0 35px rgba(245, 158, 11, 0.8);
+      box-shadow: 0 0 35px rgba(245, 158, 11, 0.85);
       border-color: #f59e0b !important;
     }
-    .recording-glow {
-      box-shadow: 0 0 35px rgba(239, 68, 68, 0.8);
-      border-color: #ef4444 !important;
+    .listening-glow {
+      box-shadow: 0 0 35px rgba(34, 197, 94, 0.85);
+      border-color: #22c55e !important;
+    }
+    .smoking-glow {
+      box-shadow: 0 0 30px rgba(168, 85, 247, 0.7);
+      border-color: #a855f7 !important;
     }
   </style>
 </head>
-<body class="h-screen w-screen flex items-center justify-center text-white overflow-hidden p-3">
+<body class="h-screen w-screen flex items-center justify-center text-white overflow-hidden p-3 select-none">
 
   <!-- Phone Card -->
-  <div class="relative w-full max-w-sm h-[94vh] max-h-[760px] bg-slate-900/95 backdrop-blur-2xl rounded-[40px] shadow-2xl border border-slate-700/60 flex flex-col justify-between p-5 overflow-hidden">
+  <div class="relative w-full max-w-sm h-[95vh] max-h-[780px] bg-slate-900/95 backdrop-blur-2xl rounded-[44px] shadow-2xl border border-slate-700/60 flex flex-col justify-between p-5 overflow-hidden">
 
-    <!-- Top Status -->
+    <!-- Top Status Bar -->
     <div class="flex items-center justify-between text-xs text-slate-400 px-2 pt-1">
       <span id="clock">12:00</span>
       <div class="flex items-center gap-2">
-        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">Groq: gpt-oss-20b</span>
-        <i class="fa-solid fa-signal"></i>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Mains Libres VAD
+        </span>
         <i class="fa-solid fa-wifi"></i>
       </div>
     </div>
 
-    <!-- Chef Tom Profile Section -->
-    <div class="flex flex-col items-center text-center mt-3">
-      <div class="relative my-3">
-        <div id="avatar-ring" class="absolute -inset-3 rounded-full opacity-0 transition-all duration-300"></div>
-        <img 
-          id="tom-avatar"
-          src="https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=350" 
-          alt="Chef Tom" 
-          class="w-28 h-28 rounded-full object-cover border-4 border-slate-700 shadow-xl transition-all duration-300"
-        />
-        <span class="absolute bottom-0 right-1 text-2xl">🥐</span>
+    <!-- Chef Tom Video Section -->
+    <div class="flex flex-col items-center text-center mt-2">
+      
+      <!-- Video Container (Loops smoking.mp4 when listening/idle, talking.mp4 when speaking) -->
+      <div class="relative my-2">
+        <div id="video-ring" class="absolute -inset-3 rounded-[32px] opacity-0 transition-all duration-300"></div>
+        
+        <!-- Video Element -->
+        <video 
+          id="tom-video"
+          src="/gifs/smoking.mp4" 
+          autoplay 
+          loop 
+          muted 
+          playsinline 
+          class="w-48 h-48 rounded-[28px] object-cover border-4 border-slate-700 shadow-2xl transition-all duration-300 smoking-glow"
+        ></video>
+
+        <span class="absolute -bottom-2 right-2 text-2xl drop-shadow-md">🥐</span>
       </div>
 
-      <h1 class="text-2xl font-bold text-slate-100 tracking-tight">Chef Tom</h1>
-      <p class="text-amber-400 font-medium text-xs mt-0.5">Chef Pâtissier • En cuisine</p>
+      <h1 class="text-2xl font-bold text-slate-100 tracking-tight mt-1">Chef Tom</h1>
+      <p class="text-amber-400 font-medium text-xs mt-0.5">Pâtissier • En train de fumer derrière</p>
 
-      <!-- Status Badge & Timer -->
-      <div id="status-badge" class="mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+      <!-- Dynamic Status Badge & Live Timer -->
+      <div id="status-badge" class="mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 transition-all">
         Prêt à appeler
       </div>
       <div id="call-timer" class="text-xs text-slate-400 mt-1 font-mono hidden">00:00</div>
     </div>
 
-    <!-- Live Conversation Captions -->
-    <div class="flex-1 my-3 flex flex-col justify-end px-1">
-      <div id="captions-box" class="bg-slate-950/70 rounded-2xl p-3.5 border border-slate-800 text-xs max-h-36 overflow-y-auto space-y-2">
+    <!-- Live Captions Timeline -->
+    <div class="flex-1 my-2 flex flex-col justify-end px-1">
+      <div id="captions-box" class="bg-slate-950/70 rounded-2xl p-3.5 border border-slate-800 text-xs max-h-32 overflow-y-auto space-y-2">
         <p class="text-slate-400 text-center italic text-[11px]">
-          Appuie sur le bouton vert ci-dessous pour lancer l'appel avec Tom.
+          Appuie sur le bouton vert ci-dessous. Dès que l'appel démarre, parle quand tu veux dans ton micro sans toucher à aucun bouton !
         </p>
       </div>
     </div>
 
-    <!-- Audio Waveform Visualizer -->
-    <div class="flex items-center justify-center gap-1.5 h-6 mb-2" id="wave-container">
-      <div class="w-1 bg-amber-400/50 rounded-full h-2 transition-all duration-150" id="w1"></div>
-      <div class="w-1 bg-amber-400/80 rounded-full h-3 transition-all duration-150" id="w2"></div>
-      <div class="w-1 bg-amber-400 rounded-full h-5 transition-all duration-150" id="w3"></div>
-      <div class="w-1 bg-amber-400/80 rounded-full h-3 transition-all duration-150" id="w4"></div>
-      <div class="w-1 bg-amber-400/50 rounded-full h-2 transition-all duration-150" id="w5"></div>
+    <!-- Real-time Voice Activity Visualizer -->
+    <div class="flex flex-col items-center justify-center gap-1 mb-2">
+      <div class="flex items-center justify-center gap-1.5 h-6" id="wave-container">
+        <div class="w-1 bg-amber-400/50 rounded-full h-2 transition-all duration-100" id="w1"></div>
+        <div class="w-1 bg-amber-400/80 rounded-full h-3 transition-all duration-100" id="w2"></div>
+        <div class="w-1 bg-amber-400 rounded-full h-5 transition-all duration-100" id="w3"></div>
+        <div class="w-1 bg-amber-400/80 rounded-full h-3 transition-all duration-100" id="w4"></div>
+        <div class="w-1 bg-amber-400/50 rounded-full h-2 transition-all duration-100" id="w5"></div>
+      </div>
+      <span id="vad-hint" class="text-[10px] text-slate-500 hidden">Microphone ouvert • Parle naturellement</span>
     </div>
 
     <!-- Controls Area -->
     <div class="pb-2">
       
-      <!-- IN CALL CONTROLS -->
-      <div id="in-call-controls" class="hidden flex flex-col items-center gap-3">
+      <!-- IN CALL CONTROLS (Hands-Free: No talk button needed!) -->
+      <div id="in-call-controls" class="hidden flex flex-col items-center gap-2">
         
-        <!-- Toggle Talk Button -->
-        <button 
-          id="toggle-talk-btn"
-          class="w-full py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg active:scale-98"
-        >
-          <i class="fa-solid fa-microphone text-base" id="mic-icon"></i>
-          <span id="talk-btn-label">Parler à Tom (Clique pour enregistrer)</span>
-        </button>
-
-        <!-- In-Call Actions -->
-        <div class="flex items-center justify-between w-full px-4 pt-1">
-          <!-- Text input toggle -->
-          <button id="toggle-text-btn" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 transition" title="Écrire un message">
+        <!-- Live Action Bar -->
+        <div class="flex items-center justify-between w-full px-6 pt-1">
+          
+          <!-- Optional text input toggle -->
+          <button id="toggle-text-btn" class="w-12 h-12 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 transition" title="Écrire un message">
             <i class="fa-solid fa-keyboard text-sm"></i>
           </button>
 
           <!-- Hang up red button -->
-          <button id="hangup-btn" class="w-16 h-16 rounded-full bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-red-900/50 transition">
+          <button id="hangup-btn" class="w-16 h-16 rounded-full bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-xl shadow-red-900/60 transition" title="Raccrocher">
             <i class="fa-solid fa-phone-slash text-2xl"></i>
           </button>
 
           <!-- Replay last voice -->
-          <button id="replay-btn" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 transition" title="Réécouter la voix de Tom">
+          <button id="replay-btn" class="w-12 h-12 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 transition" title="Réécouter Tom">
             <i class="fa-solid fa-volume-high text-sm"></i>
           </button>
+
         </div>
 
-        <!-- Optional Text Input Drawer (hidden by default) -->
-        <div id="text-drawer" class="hidden w-full flex gap-1.5 pt-1">
+        <!-- Optional Text Drawer -->
+        <div id="text-drawer" class="hidden w-full flex gap-1.5 pt-2">
           <input 
             id="text-input" 
             type="text" 
-            placeholder="Écris à Tom..."
+            placeholder="Ou écris à Tom ici..."
             class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500"
           />
           <button id="send-text-btn" class="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
@@ -157,36 +167,64 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // DOM Elements
+    // Elements
     const startCallBtn = document.getElementById("start-call-btn");
     const hangupBtn = document.getElementById("hangup-btn");
-    const toggleTalkBtn = document.getElementById("toggle-talk-btn");
-    const talkBtnLabel = document.getElementById("talk-btn-label");
-    const micIcon = document.getElementById("mic-icon");
     const idleControls = document.getElementById("idle-controls");
     const inCallControls = document.getElementById("in-call-controls");
     const statusBadge = document.getElementById("status-badge");
     const callTimer = document.getElementById("call-timer");
     const captionsBox = document.getElementById("captions-box");
-    const tomAvatar = document.getElementById("tom-avatar");
-    const avatarRing = document.getElementById("avatar-ring");
+    const tomVideo = document.getElementById("tom-video");
+    const videoRing = document.getElementById("video-ring");
     const audioPlayer = document.getElementById("audio-player");
     const replayBtn = document.getElementById("replay-btn");
     const toggleTextBtn = document.getElementById("toggle-text-btn");
     const textDrawer = document.getElementById("text-drawer");
     const textInput = document.getElementById("text-input");
     const sendTextBtn = document.getElementById("send-text-btn");
+    const vadHint = document.getElementById("vad-hint");
     const waves = [1, 2, 3, 4, 5].map(i => document.getElementById("w" + i));
 
     // Call & Audio State
     let isCallActive = false;
-    let isRecording = false;
     let timerInterval = null;
     let callSeconds = 0;
+    let micStream = null;
+    let audioContext = null;
+    let analyser = null;
+    let micSource = null;
     let mediaRecorder = null;
     let audioChunks = [];
-    let micStream = null;
+    let isTomSpeaking = false;
+    let isUserSpeaking = false;
+    let silenceStart = null;
+    let vadAnimationId = null;
     let lastAudioUrl = null;
+
+    // VAD Configuration Constants
+    const SPEECH_THRESHOLD = 0.030;   // Audio energy threshold to trigger speaking
+    const SILENCE_TIMEOUT_MS = 1200;  // 1.2s silence triggers auto-send
+
+    // Helper: Switch video state between smoking and talking
+    function setVideoState(state) {
+      if (state === "talking") {
+        if (!tomVideo.src.includes("talking.mp4")) {
+          tomVideo.src = "/gifs/talking.mp4";
+          tomVideo.play().catch(() => {});
+        }
+        tomVideo.className = "w-48 h-48 rounded-[28px] object-cover border-4 border-amber-500 shadow-2xl transition-all duration-300 speaking-glow";
+        videoRing.className = "absolute -inset-3 rounded-[32px] bg-amber-500/40 pulse-glow";
+      } else {
+        // smoking state (listening, idle, smoking)
+        if (!tomVideo.src.includes("smoking.mp4")) {
+          tomVideo.src = "/gifs/smoking.mp4";
+          tomVideo.play().catch(() => {});
+        }
+        tomVideo.className = "w-48 h-48 rounded-[28px] object-cover border-4 border-purple-500 shadow-2xl transition-all duration-300 smoking-glow";
+        videoRing.className = "absolute -inset-3 rounded-[32px] bg-purple-500/30 pulse-glow";
+      }
+    }
 
     // Helper: Add message to captions
     function addCaption(speaker, text) {
@@ -197,31 +235,34 @@
       captionsBox.scrollTop = captionsBox.scrollHeight;
     }
 
-    // Helper: Play voice audio
+    // Play Tom's voice audio
     function playTomVoice(url) {
+      isTomSpeaking = true;
       lastAudioUrl = url;
       audioPlayer.src = url;
       audioPlayer.load();
 
+      // Video: Talking
+      setVideoState("talking");
+
       statusBadge.textContent = "Tom parle...";
-      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
-      tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-amber-500 shadow-xl transition-all duration-300 speaking-glow";
-      avatarRing.className = "absolute -inset-3 rounded-full bg-amber-500/40 pulse-glow";
-      animateWaves(true);
+      statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      animateWaves(true, "#f59e0b");
 
       const playPromise = audioPlayer.play();
       if (playPromise !== undefined) {
         playPromise.catch(err => {
-          console.warn("Audio autoplay blocked by browser, will play on next interaction:", err);
+          console.warn("Autoplay blocked:", err);
           statusBadge.textContent = "Clique pour écouter Tom";
         });
       }
 
       audioPlayer.onended = () => {
-        statusBadge.textContent = "En ligne avec Tom";
-        statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/40";
-        tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-slate-700 shadow-xl transition-all duration-300";
-        avatarRing.className = "absolute -inset-3 rounded-full opacity-0";
+        isTomSpeaking = false;
+        // When Tom finishes, he goes back to smoking and listening!
+        setVideoState("smoking");
+        statusBadge.textContent = "Tom fume et t'écoute...";
+        statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
         animateWaves(false);
       };
     }
@@ -229,33 +270,48 @@
     // --- START CALL ---
     startCallBtn.addEventListener("click", async () => {
       try {
-        // Unlock audio context on user click immediately
+        // Unlock audio element
         audioPlayer.play().catch(() => {});
 
         // Request microphone access
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micStream = await navigator.mediaDevices.getUserMedia({ 
+          audio: { 
+            echoCancellation: true, 
+            noiseSuppression: true, 
+            autoGainControl: true 
+          } 
+        });
+
+        // Initialize Web Audio API Analyser for Voice Activity Detection
+        initVAD();
+
+        // Initialize MediaRecorder
         initMediaRecorder();
 
         // Switch to In-Call UI
         isCallActive = true;
         idleControls.classList.add("hidden");
         inCallControls.classList.remove("hidden");
+        vadHint.classList.remove("hidden");
 
         statusBadge.textContent = "Connexion...";
-        statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
 
         // Call server to start
         const res = await fetch("/api/call/start", { method: "POST" });
         const data = await res.json();
 
-        // Start timer
+        // Start call timer
         startTimer();
         addCaption("Tom", data.text);
 
-        // Play Tom's voice greeting
+        // Play Tom's greeting
         if (data.audio_url) {
           playTomVoice(data.audio_url);
         }
+
+        // Start VAD monitoring loop
+        startVADLoop();
 
       } catch (err) {
         alert("Erreur de micro ou connexion : " + err.message);
@@ -268,12 +324,12 @@
       isCallActive = false;
       stopTimer();
 
-      if (isRecording) {
-        stopRecording();
+      if (vadAnimationId) {
+        cancelAnimationFrame(vadAnimationId);
       }
 
       statusBadge.textContent = "Appel terminé";
-      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700";
+      statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700";
 
       try {
         const res = await fetch("/api/call/end", { method: "POST" });
@@ -287,16 +343,30 @@
       if (micStream) {
         micStream.getTracks().forEach(t => t.stop());
       }
+      if (audioContext && audioContext.state !== "closed") {
+        audioContext.close();
+      }
 
       setTimeout(() => {
         inCallControls.classList.add("hidden");
         idleControls.classList.remove("hidden");
+        vadHint.classList.add("hidden");
         statusBadge.textContent = "Prêt à appeler";
-        captionsBox.innerHTML = '<p class="text-slate-400 text-center italic text-[11px]">Appuie sur le bouton vert ci-dessous pour lancer l\'appel avec Tom.</p>';
+        setVideoState("smoking");
+        captionsBox.innerHTML = '<p class="text-slate-400 text-center italic text-[11px]">Appuie sur le bouton vert ci-dessous. Dès que l\'appel démarre, parle quand tu veux dans ton micro sans toucher à aucun bouton !</p>';
       }, 3500);
     });
 
-    // --- MEDIA RECORDER ---
+    // --- INITIALIZE VAD & MEDIA RECORDER ---
+    function initVAD() {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.4;
+      micSource = audioContext.createMediaStreamSource(micStream);
+      micSource.connect(analyser);
+    }
+
     function initMediaRecorder() {
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") 
         ? "audio/webm;codecs=opus" 
@@ -316,60 +386,79 @@
         if (!isCallActive) return;
         const blob = new Blob(audioChunks, { type: mimeType || "audio/webm" });
         audioChunks = [];
-        if (blob.size > 500) {
+        if (blob.size > 800) {
           await sendAudioTurn(blob);
         }
       };
     }
 
-    // --- TOGGLE TALK (Click to record, click again to send) ---
-    toggleTalkBtn.addEventListener("click", () => {
-      if (!isCallActive) return;
-      if (!isRecording) {
-        startRecording();
-      } else {
-        stopRecording();
+    // --- CONTINUOUS VOICE ACTIVITY DETECTION (VAD) LOOP ---
+    function startVADLoop() {
+      const buffer = new Uint8Array(analyser.fftSize);
+
+      function loop() {
+        if (!isCallActive) return;
+
+        // If Tom is speaking, do not listen to avoid self-triggering from speaker audio
+        if (!isTomSpeaking) {
+          analyser.getByteTimeDomainData(buffer);
+
+          // Calculate RMS Audio Energy
+          let sum = 0;
+          for (let i = 0; i < buffer.length; i++) {
+            const v = (buffer[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / buffer.length);
+
+          // Check if speech energy exceeds threshold
+          if (rms > SPEECH_THRESHOLD) {
+            // User is speaking!
+            silenceStart = null;
+            if (!isUserSpeaking) {
+              isUserSpeaking = true;
+              audioChunks = [];
+              if (mediaRecorder && mediaRecorder.state === "inactive") {
+                mediaRecorder.start(100);
+              }
+              // Video: Tom listens while smoking
+              setVideoState("smoking");
+              statusBadge.textContent = "🎙️ Toi : tu parles...";
+              statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/40";
+              animateWaves(true, "#ef4444");
+            }
+          } else {
+            // Energy below threshold (Silence or pause)
+            if (isUserSpeaking) {
+              if (!silenceStart) {
+                silenceStart = Date.now();
+              } else if (Date.now() - silenceStart > SILENCE_TIMEOUT_MS) {
+                // Silence duration reached -> user finished talking!
+                isUserSpeaking = false;
+                silenceStart = null;
+                statusBadge.textContent = "⏳ Tom réfléchit...";
+                statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+                animateWaves(false);
+
+                if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                  mediaRecorder.stop();
+                }
+              }
+            }
+          }
+        }
+
+        vadAnimationId = requestAnimationFrame(loop);
       }
-    });
 
-    function startRecording() {
-      isRecording = true;
-      audioPlayer.pause();
-      audioChunks = [];
-
-      talkBtnLabel.textContent = "🔴 Enregistrement... (Clique pour envoyer)";
-      toggleTalkBtn.className = "w-full py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg animate-pulse";
-      micIcon.className = "fa-solid fa-circle-dot text-base text-white";
-
-      tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-red-500 shadow-xl transition-all duration-300 recording-glow";
-      avatarRing.className = "absolute -inset-3 rounded-full bg-red-500/40 pulse-glow";
-      statusBadge.textContent = "Tom t'écoute...";
-      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/40";
-
-      mediaRecorder.start(250);
-      animateWaves(true);
-    }
-
-    function stopRecording() {
-      isRecording = false;
-      talkBtnLabel.textContent = "⏳ Tom réfléchit...";
-      toggleTalkBtn.className = "w-full py-3.5 px-4 rounded-2xl bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2.5";
-      micIcon.className = "fa-solid fa-spinner fa-spin text-base text-amber-300";
-
-      tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-slate-700 shadow-xl transition-all duration-300";
-      avatarRing.className = "absolute -inset-3 rounded-full opacity-0";
-
-      if (mediaRecorder && mediaRecorder.state !== "inactive") {
-        mediaRecorder.stop();
-      }
-      animateWaves(false);
+      vadAnimationId = requestAnimationFrame(loop);
     }
 
     // --- SEND AUDIO TO BACKEND ---
     async function sendAudioTurn(blob) {
-      statusBadge.textContent = "Tom réfléchit...";
+      statusBadge.textContent = "⏳ Tom prépare sa réponse...";
       const formData = new FormData();
-      formData.append("audio", blob, "user_speech.webm");
+      formData.append("audio", blob, "speech.webm");
 
       try {
         const res = await fetch("/api/call/turn", {
@@ -378,7 +467,7 @@
         });
         const data = await res.json();
 
-        if (data.user_text) {
+        if (data.user_text && data.user_text !== "(bruit / silence)") {
           addCaption("Toi", data.user_text);
         }
         if (data.tom_text) {
@@ -388,20 +477,15 @@
         if (data.audio_url) {
           playTomVoice(data.audio_url);
         } else {
-          resetTalkButton();
+          setVideoState("smoking");
+          statusBadge.textContent = "Tom fume et t'écoute...";
+          statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
         }
       } catch (err) {
         console.error("Turn error:", err);
-        resetTalkButton();
+        setVideoState("smoking");
+        statusBadge.textContent = "Tom fume et t'écoute...";
       }
-    }
-
-    function resetTalkButton() {
-      talkBtnLabel.textContent = "Parler à Tom (Clique pour enregistrer)";
-      toggleTalkBtn.className = "w-full py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg";
-      micIcon.className = "fa-solid fa-microphone text-base";
-      statusBadge.textContent = "En ligne avec Tom";
-      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/40";
     }
 
     // Replay button
@@ -419,7 +503,7 @@
       }
     });
 
-    // Send text message
+    // Send text message fallback
     sendTextBtn.addEventListener("click", sendTextMessage);
     textInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") sendTextMessage();
@@ -433,7 +517,6 @@
 
       statusBadge.textContent = "Tom réfléchit...";
       try {
-        // Create small synthetic text turn via formData
         const formData = new FormData();
         const fakeBlob = new Blob(["text:" + msg], { type: "text/plain" });
         formData.append("audio", fakeBlob, "text.txt");
@@ -464,19 +547,18 @@
       callTimer.classList.add("hidden");
     }
 
-    // Wave visualizer animation
-    function animateWaves(active) {
-      if (active) {
-        waves.forEach((w, i) => {
-          w.style.height = (i % 2 === 0 ? "20px" : "12px");
+    // Wave Visualizer Animation
+    function animateWaves(active, color = "#f59e0b") {
+      waves.forEach((w, i) => {
+        w.style.backgroundColor = color;
+        if (active) {
+          w.style.height = (i % 2 === 0 ? "22px" : "13px");
           w.classList.add("animate-pulse");
-        });
-      } else {
-        waves.forEach(w => {
+        } else {
           w.style.height = "5px";
           w.classList.remove("animate-pulse");
-        });
-      }
+        }
+      });
     }
   </script>
 </body>

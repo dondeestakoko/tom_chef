@@ -19,8 +19,11 @@ app.add_middleware(
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+os.makedirs("gifs", exist_ok=True)
+app.mount("/gifs", StaticFiles(directory="gifs"), name="gifs")
+
 # Chef Tom instance (Groq openai/gpt-oss-20b + 60% pitch male voice)
-chef = ChefTom(pitch="+10Hz")
+chef = ChefTom(pitch="+60Hz")
 
 
 @app.get("/", response_class=HTMLResponse)
