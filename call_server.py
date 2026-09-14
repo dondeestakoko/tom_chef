@@ -46,7 +46,13 @@ from fastapi.responses import FileResponse
 @app.get("/health")
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok", "chef": "ready"}
+    key = os.getenv("GROQ_API_KEY", "")
+    return {
+        "status": "ok",
+        "chef": "ready",
+        "groq_api_key_configured": bool(key),
+        "key_preview": (key[:7] + "..." + key[-4:]) if len(key) > 12 else ("MISSING" if not key else "TOO_SHORT")
+    }
 
 
 @app.get("/tom_greeting.mp3")

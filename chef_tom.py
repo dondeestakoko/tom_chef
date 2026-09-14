@@ -125,10 +125,19 @@ class ChefTom:
         rag_context = self.rag.query(user_query, top_k=2)
         return self.prompt_template.format(rag_context=rag_context)
 
+    def get_client(self) -> Optional[Groq]:
+        if not self.client:
+            key = self.groq_api_key or os.getenv("GROQ_API_KEY")
+            if key:
+                self.groq_api_key = key
+                self.client = Groq(api_key=key)
+        return self.client
+
     def chat(self, user_message: str) -> str:
         """Sends user message to Groq (openai/gpt-oss-20b) and gets a brief 1-phrase response."""
-        if not self.client:
-            return "⚠️ GROQ_API_KEY manquante."
+        client = self.get_client()
+        if not client:
+            return "⚠️ Clé GROQ_API_KEY manquante sur Vercel chef."
 
         system_instruction = self.build_system_message(user_message)
         messages = [{"role": "system", "content": system_instruction}]
@@ -173,8 +182,10 @@ class ChefTom:
 
     def transcribe(self, audio_data: Union[str, BinaryIO, bytes], filename: str = "audio.webm") -> str:
         """Transcribes incoming microphone audio using Groq Whisper."""
-        if not self.client:
-            raise ValueError("GROQ_API_KEY is not set.")
+        client = self.get_client()
+        if not client:
+            print("[Whisper Error] GROQ_API_KEY is not set.")
+            return ""
 
         if isinstance(audio_data, str):
             with open(audio_data, "rb") as f:
@@ -187,7 +198,7 @@ class ChefTom:
             fname = getattr(audio_data, "name", filename)
             audio_tuple = (fname, file_bytes)
 
-        transcription = self.client.audio.transcriptions.create(
+        transcription = client.audio.transcriptions.create(
             file=audio_tuple,
             model=self.whisper_model,
             prompt="Chef Tom, restaurant, pâtisserie, bonjour, sawa di khap, blague, humour, rire, femmes, meufs, croissants, chef, papi",
