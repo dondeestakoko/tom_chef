@@ -4,16 +4,26 @@ import re
 import asyncio
 import base64
 import tempfile
+import urllib.request
+import urllib.parse
 from typing import List, Dict, Optional, Union, BinaryIO
 from dotenv import load_dotenv
 from groq import Groq
 import edge_tts
+
+try:
+    import certifi
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+    os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
+except ImportError:
+    pass
 
 from rag_engine import RAGEngine
 
 load_dotenv()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 
 def prepare_phonetics_for_speech(text: str) -> str:
@@ -213,6 +223,19 @@ class ChefTom:
                             os.remove(tmp_path)
                         except OSError:
                             pass
+
+            # Fallback to Google French TTS if Edge TTS returned no audio
+            if not audio_bytes:
+                try:
+                    tts_clean = clean_speech
+                    tts_clean = re.sub(r'([a-zA-Zàâäéèêëîïôöùûüç])\1{2,}', r'\1\1', tts_clean)
+                    tts_clean = tts_clean.replace("Sa-waa-dii-kaaap !", "Sawadi kap").replace("Chèèèèèfe !", "Chèfe !").replace("Paaaapiiii !", "Papi !")
+                    url = "https://translate.google.com/translate_tts?ie=UTF-8&tl=fr&client=tw-ob&q=" + urllib.parse.quote(tts_clean[:250])
+                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+                    with urllib.request.urlopen(req, timeout=6) as resp:
+                        audio_bytes = bytearray(resp.read())
+                except Exception as g_err:
+                    print(f"[Google TTS Fallback Warning] {g_err}")
 
             if audio_bytes:
                 b64 = base64.b64encode(bytes(audio_bytes)).decode("utf-8")

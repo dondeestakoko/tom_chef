@@ -273,7 +273,7 @@
       }
     }
 
-    // Native browser speech synthesis fallback (French, high pitch stoner)
+    // Native browser speech synthesis fallback (French, MALE voice, natural relaxed phonetics)
     function speakBrowserFallback(text) {
       if (!('speechSynthesis' in window) || !text) {
         isTomSpeaking = false;
@@ -288,11 +288,30 @@
         statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
         animateWaves(true, "#f59e0b");
 
-        const clean = text.replace(/<[^>]+>/g, "").replace(/[*_#`]/g, "");
+        // Clean phonetics: collapse repeated vowels to avoid spelling out letters like a goat!
+        let clean = text.replace(/<[^>]+>/g, "").replace(/[*_#`]/g, "");
+        clean = clean.replace(/sawa\s*di\s*kh[a-z]+/gi, "Sawadi kap");
+        clean = clean.replace(/\bch[eéè]{2,}f+\b/gi, "Chèfe");
+        clean = clean.replace(/\bp[aáà]{2,}p+i+\b/gi, "Papi");
+        // Collapse any other 3+ repeated letters
+        clean = clean.replace(/([a-zA-Z])\1{2,}/g, "$1");
+
         const utterance = new SpeechSynthesisUtterance(clean);
         utterance.lang = "fr-FR";
-        utterance.pitch = 1.35;
-        utterance.rate = 0.85;
+        utterance.pitch = 0.9;  // Relaxed male pitch
+        utterance.rate = 0.85;  // Relaxed cadence
+
+        // Prioritize French MALE voice
+        const voices = window.speechSynthesis.getVoices();
+        const frenchVoices = voices.filter(v => v.lang && v.lang.startsWith("fr"));
+        if (frenchVoices.length > 0) {
+          const maleVoice = frenchVoices.find(v => 
+            /male|homme|thomas|nicolas|paul|alain|guy|claude/i.test(v.name)
+          ) || frenchVoices.find(v => !/female|femme|amelie|hortense|julie|virginie/i.test(v.name));
+          if (maleVoice) {
+            utterance.voice = maleVoice;
+          }
+        }
 
         utterance.onend = () => {
           isTomSpeaking = false;

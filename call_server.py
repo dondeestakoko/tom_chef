@@ -41,41 +41,44 @@ async def get_call_ui():
         return HTMLResponse(content=f.read())
 
 
+from fastapi.responses import FileResponse
+
 @app.get("/health")
 @app.get("/api/health")
 async def health_check():
     return {"status": "ok", "chef": "ready"}
 
 
+@app.get("/tom_greeting.mp3")
+@app.get("/api/tom_greeting.mp3")
+async def get_tom_greeting_file():
+    for candidate in [
+        os.path.join(STATIC_DIR, "tom_greeting.mp3"),
+        os.path.join(BASE_DIR, "public", "tom_greeting.mp3"),
+        os.path.join(BASE_DIR, "static", "tom_greeting.mp3")
+    ]:
+        if os.path.exists(candidate):
+            return FileResponse(candidate, media_type="audio/mpeg")
+    return JSONResponse(status_code=404, content={"error": "tom_greeting.mp3 non trouvé"})
+
+
 @app.post("/api/call/start")
 @app.post("/call/start")
 async def start_call():
-    """Starts call and returns Tom's audio greeting as base64."""
-    try:
-        chef.reset_history()
-        greeting_text = (
-            "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeeeeeeeeeeeeefff, "
-            "je fume un truc là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !"
-        )
-        chef.history.append({"role": "assistant", "content": greeting_text})
+    """Starts call and returns Tom's audio greeting."""
+    chef.reset_history()
+    greeting_text = (
+        "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeeeeeeeeeeeeefff, "
+        "je fume un truc là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !"
+    )
+    chef.history.append({"role": "assistant", "content": greeting_text})
 
-        audio_data_url = ""
-        try:
-            audio_data_url = await chef.speak_to_base64_async(greeting_text)
-        except Exception as tts_err:
-            print(f"[TTS Error in start_call] {tts_err}")
-
-        return {
-            "text": greeting_text,
-            "audio_url": audio_data_url or ""
-        }
-    except Exception as e:
-        print(f"[Start Call Error] {e}")
-        fallback_greet = "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Dis-moi cheeeeeeeeeeeeeeeeeeefff !"
-        return {
-            "text": fallback_greet,
-            "audio_url": ""
-        }
+    # Use pre-rendered French male voice HenriNeural audio
+    audio_data_url = "/tom_greeting.mp3"
+    return {
+        "text": greeting_text,
+        "audio_url": audio_data_url
+    }
 
 
 @app.post("/api/call/turn")
