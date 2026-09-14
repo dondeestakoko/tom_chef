@@ -1,0 +1,192 @@
+import json
+import os
+import re
+import asyncio
+from typing import List, Dict, Optional, Union, BinaryIO
+from dotenv import load_dotenv
+from groq import Groq
+import edge_tts
+
+from rag_engine import RAGEngine
+
+load_dotenv()
+
+
+def prepare_phonetics_for_speech(text: str) -> str:
+    """
+    Transforms Tom's text into clean phonetic French pronunciation:
+    - cheeeeeeeeeeeeeeeeeeefff -> Chèèèèèfe !
+    - paaaaaaaaapppppppiiiiiiiiii -> Paaaapiiii !
+    - sawa di khaaaaaaaaaaaaaaap -> Sa-waa-dii-kaaap !
+    - Strips all HTML/markdown balises completely.
+    """
+    clean = re.sub(r"<[^>]+>", "", text)
+    clean = clean.replace("*", "").replace("#", "").replace("_", "").replace("`", "")
+
+    # Elongate chef
+    clean = re.sub(r"\bch[eéè]{2,}f+\b|\bchef\b(?=\s*!)?", "Chèèèèèfe !", clean, flags=re.IGNORECASE)
+
+    # Elongate papi
+    clean = re.sub(r"\bp[aáà]{2,}p+i+\b|\bpapi\b(?=\s*!)?", "Paaaapiiii !", clean, flags=re.IGNORECASE)
+
+    # Elongate sawa di khap
+    clean = re.sub(r"sawa\s*di\s*kh[a-z]+", "Sa-waa-dii-kaaap !", clean, flags=re.IGNORECASE)
+
+    clean = re.sub(r"\s+", " ", clean).strip()
+    return clean
+
+
+class ChefTom:
+    """
+    AI Chef Tom - The French Pastry Chef Persona.
+    - LLM: Groq `openai/gpt-oss-20b` with hidden reasoning for instantaneous concise answers
+    - Whisper: Groq `whisper-large-v3-turbo`
+    - Voice: High-fidelity French Male Voice at +60Hz pitch (edge-tts `fr-FR-HenriNeural`)
+    - Demeanor: Heavily stoned, speaks very little, always smoking, elongated words
+    - RAG: Pastry knowledge retriever
+    """
+
+    def __init__(
+        self,
+        groq_api_key: Optional[str] = None,
+        model: str = "openai/gpt-oss-20b",
+        whisper_model: str = "whisper-large-v3-turbo",
+        tts_voice: str = "fr-FR-HenriNeural",
+        pitch: str = "+60Hz",  # Pitch 60%
+        rate: str = "-6%",     # Slow, relaxed stoner cadence
+        persona_path: str = "persona.json",
+        prompt_path: str = "prompts/system_prompt.txt",
+        knowledge_dir: str = "knowledge",
+    ):
+        self.groq_api_key = groq_api_key or os.getenv("GROQ_API_KEY")
+        self.model = model
+        self.whisper_model = whisper_model
+        self.tts_voice = tts_voice
+        self.pitch = pitch
+        self.rate = rate
+        self.persona_path = persona_path
+        self.prompt_path = prompt_path
+
+        # Initialize Groq client
+        self.client = Groq(api_key=self.groq_api_key) if self.groq_api_key else None
+
+        # Initialize RAG
+        self.rag = RAGEngine(knowledge_dir=knowledge_dir)
+
+        # Load Persona and Prompt Template
+        self.persona = self._load_persona()
+        self.prompt_template = self._load_prompt_template()
+
+        # Multi-turn memory
+        self.history: List[Dict[str, str]] = []
+
+    def _load_persona(self) -> Dict:
+        if os.path.exists(self.persona_path):
+            with open(self.persona_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        return {}
+
+    def _load_prompt_template(self) -> str:
+        if os.path.exists(self.prompt_path):
+            with open(self.prompt_path, "r", encoding="utf-8") as f:
+                return f.read()
+        return "You are Tom, a stoned French pastry chef. Answer in 1 short sentence."
+
+    def build_system_message(self, user_query: str) -> str:
+        rag_context = self.rag.query(user_query, top_k=2)
+        return self.prompt_template.format(rag_context=rag_context)
+
+    def chat(self, user_message: str) -> str:
+        """Sends user message to Groq (openai/gpt-oss-20b) and gets a brief 1-phrase response."""
+        if not self.client:
+            return "⚠️ GROQ_API_KEY manquante."
+
+        system_instruction = self.build_system_message(user_message)
+        messages = [{"role": "system", "content": system_instruction}]
+
+        for turn in self.history:
+            messages.append(turn)
+
+        messages.append({"role": "user", "content": user_message})
+
+        try:
+            # Call Groq with reasoning_format hidden so tokens are not stolen by reasoning
+            kwargs = {
+                "model": self.model,
+                "messages": messages,
+                "temperature": 0.6,
+                "max_tokens": 500,
+            }
+            try:
+                response = self.client.chat.completions.create(
+                    reasoning_format="hidden",
+                    **kwargs
+                )
+            except Exception:
+                response = self.client.chat.completions.create(**kwargs)
+
+            raw_reply = response.choices[0].message.content or ""
+            # Extract the first non-empty punchy phrase
+            lines = [l.strip() for l in raw_reply.split("\n") if l.strip()]
+            reply = lines[0] if lines else "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !"
+
+            # Update history
+            self.history.append({"role": "user", "content": user_message})
+            self.history.append({"role": "assistant", "content": reply})
+            if len(self.history) > 12:
+                self.history = self.history[-12:]
+
+            return reply
+
+        except Exception as e:
+            print(f"[Groq Chat Error] {e}")
+            return "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !"
+
+    def transcribe(self, audio_data: Union[str, BinaryIO, bytes], filename: str = "audio.webm") -> str:
+        """Transcribes incoming microphone audio using Groq Whisper."""
+        if not self.client:
+            raise ValueError("GROQ_API_KEY is not set.")
+
+        if isinstance(audio_data, str):
+            with open(audio_data, "rb") as f:
+                file_bytes = f.read()
+            audio_tuple = (os.path.basename(audio_data), file_bytes)
+        elif isinstance(audio_data, bytes):
+            audio_tuple = (filename, audio_data)
+        else:
+            file_bytes = audio_data.read()
+            fname = getattr(audio_data, "name", filename)
+            audio_tuple = (fname, file_bytes)
+
+        transcription = self.client.audio.transcriptions.create(
+            file=audio_tuple,
+            model=self.whisper_model,
+            prompt="Chef Tom, restaurant, pâtisserie, bonjour, sawadee khrap, croissants, chef, papi",
+            language="fr",
+            temperature=0.0
+        )
+        return transcription.text.strip()
+
+    async def speak_async(self, text: str, output_path: str):
+        """Generates realistic French male voice with clean phonetic elongation at +60Hz pitch."""
+        clean_speech = prepare_phonetics_for_speech(text)
+        communicate = edge_tts.Communicate(
+            clean_speech,
+            self.tts_voice,
+            pitch=self.pitch,
+            rate=self.rate
+        )
+        await communicate.save(output_path)
+
+    def speak(self, text: str, output_path: str = "static/tom_voice.mp3") -> Optional[str]:
+        """Synchronous wrapper for generating speech MP3."""
+        try:
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+            asyncio.run(self.speak_async(text, output_path))
+            return output_path
+        except Exception as e:
+            print(f"[TTS Error] {e}")
+            return None
+
+    def reset_history(self):
+        self.history = []

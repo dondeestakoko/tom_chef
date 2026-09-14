@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Appel avec Chef Tom 🥐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body {
+      background: radial-gradient(circle at center, #1e1b4b 0%, #030712 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .pulse-glow {
+      animation: pulse-ring 2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.25; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .speaking-glow {
+      box-shadow: 0 0 35px rgba(245, 158, 11, 0.8);
+      border-color: #f59e0b !important;
+    }
+    .recording-glow {
+      box-shadow: 0 0 35px rgba(239, 68, 68, 0.8);
+      border-color: #ef4444 !important;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center text-white overflow-hidden p-3">
+
+  <!-- Phone Card -->
+  <div class="relative w-full max-w-sm h-[94vh] max-h-[760px] bg-slate-900/95 backdrop-blur-2xl rounded-[40px] shadow-2xl border border-slate-700/60 flex flex-col justify-between p-5 overflow-hidden">
+
+    <!-- Top Status -->
+    <div class="flex items-center justify-between text-xs text-slate-400 px-2 pt-1">
+      <span id="clock">12:00</span>
+      <div class="flex items-center gap-2">
+        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">Groq: gpt-oss-20b</span>
+        <i class="fa-solid fa-signal"></i>
+        <i class="fa-solid fa-wifi"></i>
+      </div>
+    </div>
+
+    <!-- Chef Tom Profile Section -->
+    <div class="flex flex-col items-center text-center mt-3">
+      <div class="relative my-3">
+        <div id="avatar-ring" class="absolute -inset-3 rounded-full opacity-0 transition-all duration-300"></div>
+        <img 
+          id="tom-avatar"
+          src="https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=350" 
+          alt="Chef Tom" 
+          class="w-28 h-28 rounded-full object-cover border-4 border-slate-700 shadow-xl transition-all duration-300"
+        />
+        <span class="absolute bottom-0 right-1 text-2xl">🥐</span>
+      </div>
+
+      <h1 class="text-2xl font-bold text-slate-100 tracking-tight">Chef Tom</h1>
+      <p class="text-amber-400 font-medium text-xs mt-0.5">Chef Pâtissier • En cuisine</p>
+
+      <!-- Status Badge & Timer -->
+      <div id="status-badge" class="mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+        Prêt à appeler
+      </div>
+      <div id="call-timer" class="text-xs text-slate-400 mt-1 font-mono hidden">00:00</div>
+    </div>
+
+    <!-- Live Conversation Captions -->
+    <div class="flex-1 my-3 flex flex-col justify-end px-1">
+      <div id="captions-box" class="bg-slate-950/70 rounded-2xl p-3.5 border border-slate-800 text-xs max-h-36 overflow-y-auto space-y-2">
+        <p class="text-slate-400 text-center italic text-[11px]">
+          Appuie sur le bouton vert ci-dessous pour lancer l'appel avec Tom.
+        </p>
+      </div>
+    </div>
+
+    <!-- Audio Waveform Visualizer -->
+    <div class="flex items-center justify-center gap-1.5 h-6 mb-2" id="wave-container">
+      <div class="w-1 bg-amber-400/50 rounded-full h-2 transition-all duration-150" id="w1"></div>
+      <div class="w-1 bg-amber-400/80 rounded-full h-3 transition-all duration-150" id="w2"></div>
+      <div class="w-1 bg-amber-400 rounded-full h-5 transition-all duration-150" id="w3"></div>
+      <div class="w-1 bg-amber-400/80 rounded-full h-3 transition-all duration-150" id="w4"></div>
+      <div class="w-1 bg-amber-400/50 rounded-full h-2 transition-all duration-150" id="w5"></div>
+    </div>
+
+    <!-- Controls Area -->
+    <div class="pb-2">
+      
+      <!-- IN CALL CONTROLS -->
+      <div id="in-call-controls" class="hidden flex flex-col items-center gap-3">
+        
+        <!-- Toggle Talk Button -->
+        <button 
+          id="toggle-talk-btn"
+          class="w-full py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg active:scale-98"
+        >
+          <i class="fa-solid fa-microphone text-base" id="mic-icon"></i>
+          <span id="talk-btn-label">Parler à Tom (Clique pour enregistrer)</span>
+        </button>
+
+        <!-- In-Call Actions -->
+        <div class="flex items-center justify-between w-full px-4 pt-1">
+          <!-- Text input toggle -->
+          <button id="toggle-text-btn" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 transition" title="Écrire un message">
+            <i class="fa-solid fa-keyboard text-sm"></i>
+          </button>
+
+          <!-- Hang up red button -->
+          <button id="hangup-btn" class="w-16 h-16 rounded-full bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-red-900/50 transition">
+            <i class="fa-solid fa-phone-slash text-2xl"></i>
+          </button>
+
+          <!-- Replay last voice -->
+          <button id="replay-btn" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 transition" title="Réécouter la voix de Tom">
+            <i class="fa-solid fa-volume-high text-sm"></i>
+          </button>
+        </div>
+
+        <!-- Optional Text Input Drawer (hidden by default) -->
+        <div id="text-drawer" class="hidden w-full flex gap-1.5 pt-1">
+          <input 
+            id="text-input" 
+            type="text" 
+            placeholder="Écris à Tom..."
+            class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500"
+          />
+          <button id="send-text-btn" class="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- IDLE CALL CONTROLS -->
+      <div id="idle-controls" class="flex flex-col items-center gap-2">
+        <button id="start-call-btn" class="w-20 h-20 rounded-full bg-green-600 hover:bg-green-500 active:scale-95 text-white flex items-center justify-center shadow-2xl shadow-green-900/60 transition">
+          <i class="fa-solid fa-phone text-3xl"></i>
+        </button>
+        <span class="text-xs text-slate-400 font-medium">Appeler Chef Tom</span>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Audio Player -->
+  <audio id="audio-player" class="hidden" preload="auto"></audio>
+
+  <script>
+    // Clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock").textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // DOM Elements
+    const startCallBtn = document.getElementById("start-call-btn");
+    const hangupBtn = document.getElementById("hangup-btn");
+    const toggleTalkBtn = document.getElementById("toggle-talk-btn");
+    const talkBtnLabel = document.getElementById("talk-btn-label");
+    const micIcon = document.getElementById("mic-icon");
+    const idleControls = document.getElementById("idle-controls");
+    const inCallControls = document.getElementById("in-call-controls");
+    const statusBadge = document.getElementById("status-badge");
+    const callTimer = document.getElementById("call-timer");
+    const captionsBox = document.getElementById("captions-box");
+    const tomAvatar = document.getElementById("tom-avatar");
+    const avatarRing = document.getElementById("avatar-ring");
+    const audioPlayer = document.getElementById("audio-player");
+    const replayBtn = document.getElementById("replay-btn");
+    const toggleTextBtn = document.getElementById("toggle-text-btn");
+    const textDrawer = document.getElementById("text-drawer");
+    const textInput = document.getElementById("text-input");
+    const sendTextBtn = document.getElementById("send-text-btn");
+    const waves = [1, 2, 3, 4, 5].map(i => document.getElementById("w" + i));
+
+    // Call & Audio State
+    let isCallActive = false;
+    let isRecording = false;
+    let timerInterval = null;
+    let callSeconds = 0;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let micStream = null;
+    let lastAudioUrl = null;
+
+    // Helper: Add message to captions
+    function addCaption(speaker, text) {
+      const p = document.createElement("p");
+      p.className = speaker === "Tom" ? "text-amber-200 leading-relaxed" : "text-slate-300 text-right leading-relaxed";
+      p.innerHTML = `<strong class="${speaker === 'Tom' ? 'text-amber-400' : 'text-slate-400'}">${speaker}:</strong> ${text}`;
+      captionsBox.appendChild(p);
+      captionsBox.scrollTop = captionsBox.scrollHeight;
+    }
+
+    // Helper: Play voice audio
+    function playTomVoice(url) {
+      lastAudioUrl = url;
+      audioPlayer.src = url;
+      audioPlayer.load();
+
+      statusBadge.textContent = "Tom parle...";
+      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-amber-500 shadow-xl transition-all duration-300 speaking-glow";
+      avatarRing.className = "absolute -inset-3 rounded-full bg-amber-500/40 pulse-glow";
+      animateWaves(true);
+
+      const playPromise = audioPlayer.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(err => {
+          console.warn("Audio autoplay blocked by browser, will play on next interaction:", err);
+          statusBadge.textContent = "Clique pour écouter Tom";
+        });
+      }
+
+      audioPlayer.onended = () => {
+        statusBadge.textContent = "En ligne avec Tom";
+        statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/40";
+        tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-slate-700 shadow-xl transition-all duration-300";
+        avatarRing.className = "absolute -inset-3 rounded-full opacity-0";
+        animateWaves(false);
+      };
+    }
+
+    // --- START CALL ---
+    startCallBtn.addEventListener("click", async () => {
+      try {
+        // Unlock audio context on user click immediately
+        audioPlayer.play().catch(() => {});
+
+        // Request microphone access
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        initMediaRecorder();
+
+        // Switch to In-Call UI
+        isCallActive = true;
+        idleControls.classList.add("hidden");
+        inCallControls.classList.remove("hidden");
+
+        statusBadge.textContent = "Connexion...";
+        statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+
+        // Call server to start
+        const res = await fetch("/api/call/start", { method: "POST" });
+        const data = await res.json();
+
+        // Start timer
+        startTimer();
+        addCaption("Tom", data.text);
+
+        // Play Tom's voice greeting
+        if (data.audio_url) {
+          playTomVoice(data.audio_url);
+        }
+
+      } catch (err) {
+        alert("Erreur de micro ou connexion : " + err.message);
+      }
+    });
+
+    // --- HANG UP ---
+    hangupBtn.addEventListener("click", async () => {
+      if (!isCallActive) return;
+      isCallActive = false;
+      stopTimer();
+
+      if (isRecording) {
+        stopRecording();
+      }
+
+      statusBadge.textContent = "Appel terminé";
+      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700";
+
+      try {
+        const res = await fetch("/api/call/end", { method: "POST" });
+        const data = await res.json();
+        addCaption("Tom", data.text);
+        if (data.audio_url) {
+          playTomVoice(data.audio_url);
+        }
+      } catch (e) {}
+
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+      }
+
+      setTimeout(() => {
+        inCallControls.classList.add("hidden");
+        idleControls.classList.remove("hidden");
+        statusBadge.textContent = "Prêt à appeler";
+        captionsBox.innerHTML = '<p class="text-slate-400 text-center italic text-[11px]">Appuie sur le bouton vert ci-dessous pour lancer l\'appel avec Tom.</p>';
+      }, 3500);
+    });
+
+    // --- MEDIA RECORDER ---
+    function initMediaRecorder() {
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") 
+        ? "audio/webm;codecs=opus" 
+        : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+
+      const options = mimeType ? { mimeType } : {};
+      mediaRecorder = new MediaRecorder(micStream, options);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          audioChunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        if (!isCallActive) return;
+        const blob = new Blob(audioChunks, { type: mimeType || "audio/webm" });
+        audioChunks = [];
+        if (blob.size > 500) {
+          await sendAudioTurn(blob);
+        }
+      };
+    }
+
+    // --- TOGGLE TALK (Click to record, click again to send) ---
+    toggleTalkBtn.addEventListener("click", () => {
+      if (!isCallActive) return;
+      if (!isRecording) {
+        startRecording();
+      } else {
+        stopRecording();
+      }
+    });
+
+    function startRecording() {
+      isRecording = true;
+      audioPlayer.pause();
+      audioChunks = [];
+
+      talkBtnLabel.textContent = "🔴 Enregistrement... (Clique pour envoyer)";
+      toggleTalkBtn.className = "w-full py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg animate-pulse";
+      micIcon.className = "fa-solid fa-circle-dot text-base text-white";
+
+      tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-red-500 shadow-xl transition-all duration-300 recording-glow";
+      avatarRing.className = "absolute -inset-3 rounded-full bg-red-500/40 pulse-glow";
+      statusBadge.textContent = "Tom t'écoute...";
+      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/40";
+
+      mediaRecorder.start(250);
+      animateWaves(true);
+    }
+
+    function stopRecording() {
+      isRecording = false;
+      talkBtnLabel.textContent = "⏳ Tom réfléchit...";
+      toggleTalkBtn.className = "w-full py-3.5 px-4 rounded-2xl bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2.5";
+      micIcon.className = "fa-solid fa-spinner fa-spin text-base text-amber-300";
+
+      tomAvatar.className = "w-28 h-28 rounded-full object-cover border-4 border-slate-700 shadow-xl transition-all duration-300";
+      avatarRing.className = "absolute -inset-3 rounded-full opacity-0";
+
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+      animateWaves(false);
+    }
+
+    // --- SEND AUDIO TO BACKEND ---
+    async function sendAudioTurn(blob) {
+      statusBadge.textContent = "Tom réfléchit...";
+      const formData = new FormData();
+      formData.append("audio", blob, "user_speech.webm");
+
+      try {
+        const res = await fetch("/api/call/turn", {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+
+        if (data.user_text) {
+          addCaption("Toi", data.user_text);
+        }
+        if (data.tom_text) {
+          addCaption("Tom", data.tom_text);
+        }
+
+        if (data.audio_url) {
+          playTomVoice(data.audio_url);
+        } else {
+          resetTalkButton();
+        }
+      } catch (err) {
+        console.error("Turn error:", err);
+        resetTalkButton();
+      }
+    }
+
+    function resetTalkButton() {
+      talkBtnLabel.textContent = "Parler à Tom (Clique pour enregistrer)";
+      toggleTalkBtn.className = "w-full py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg";
+      micIcon.className = "fa-solid fa-microphone text-base";
+      statusBadge.textContent = "En ligne avec Tom";
+      statusBadge.className = "mt-2.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/40";
+    }
+
+    // Replay button
+    replayBtn.addEventListener("click", () => {
+      if (lastAudioUrl) {
+        playTomVoice(lastAudioUrl);
+      }
+    });
+
+    // Toggle text drawer
+    toggleTextBtn.addEventListener("click", () => {
+      textDrawer.classList.toggle("hidden");
+      if (!textDrawer.classList.contains("hidden")) {
+        textInput.focus();
+      }
+    });
+
+    // Send text message
+    sendTextBtn.addEventListener("click", sendTextMessage);
+    textInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendTextMessage();
+    });
+
+    async function sendTextMessage() {
+      const msg = textInput.value.trim();
+      if (!msg) return;
+      textInput.value = "";
+      addCaption("Toi", msg);
+
+      statusBadge.textContent = "Tom réfléchit...";
+      try {
+        // Create small synthetic text turn via formData
+        const formData = new FormData();
+        const fakeBlob = new Blob(["text:" + msg], { type: "text/plain" });
+        formData.append("audio", fakeBlob, "text.txt");
+
+        const res = await fetch("/api/call/turn", { method: "POST", body: formData });
+        const data = await res.json();
+        if (data.tom_text) addCaption("Tom", data.tom_text);
+        if (data.audio_url) playTomVoice(data.audio_url);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Call Timer
+    function startTimer() {
+      callSeconds = 0;
+      callTimer.classList.remove("hidden");
+      timerInterval = setInterval(() => {
+        callSeconds++;
+        const mins = String(Math.floor(callSeconds / 60)).padStart(2, "0");
+        const secs = String(callSeconds % 60).padStart(2, "0");
+        callTimer.textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      callTimer.classList.add("hidden");
+    }
+
+    // Wave visualizer animation
+    function animateWaves(active) {
+      if (active) {
+        waves.forEach((w, i) => {
+          w.style.height = (i % 2 === 0 ? "20px" : "12px");
+          w.classList.add("animate-pulse");
+        });
+      } else {
+        waves.forEach(w => {
+          w.style.height = "5px";
+          w.classList.remove("animate-pulse");
+        });
+      }
+    }
+  </script>
+</body>
+</html>
