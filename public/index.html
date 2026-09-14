@@ -237,7 +237,7 @@
 
     // Play Tom's voice audio with browser speech fallback
     function playTomVoice(url, textFallback) {
-      if (url && url.length > 50) {
+      if (url && (url.startsWith("/") || url.startsWith("http") || url.startsWith("data:") || url.length > 10)) {
         isTomSpeaking = true;
         lastAudioUrl = url;
         audioPlayer.src = url;
@@ -540,36 +540,53 @@
       vadAnimationId = requestAnimationFrame(loop);
     }
 
+    // Helper: convert Blob to base64 data URL
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
     // --- SEND AUDIO TO BACKEND ---
     async function sendAudioTurn(blob) {
       statusBadge.textContent = "⏳ Tom prépare sa réponse...";
-      const formData = new FormData();
-      formData.append("audio", blob, "speech.webm");
-
       let userText = "";
-      let tomReply = "Tranquille papi, chef !";
+      let tomReply = "";
       let replyAudio = "";
 
       try {
+        const base64Audio = await blobToBase64(blob);
         const res = await fetch("/api/call/turn", {
           method: "POST",
-          body: formData
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audio_base64: base64Audio, filename: "speech.webm" })
         });
+
         if (res.ok) {
           const data = await res.json();
           userText = data.user_text || "";
-          tomReply = data.tom_text || data.text || tomReply;
+          tomReply = data.tom_text || data.text || "Tranquille chef, ça roule !";
           replyAudio = data.audio_url || "";
+        } else {
+          const errText = await res.text();
+          console.error("Turn HTTP error:", res.status, errText);
+          tomReply = `⚠️ Erreur serveur (${res.status}): ${errText.slice(0, 100)}`;
         }
       } catch (err) {
         console.error("Turn network error:", err);
+        tomReply = `⚠️ Erreur réseau: ${err.message || err}`;
       }
 
       if (userText && userText !== "(bruit / silence)" && userText !== "...") {
         addCaption("Toi", userText);
       }
-      addCaption("Tom", tomReply);
-      playTomVoice(replyAudio, tomReply);
+      if (tomReply) {
+        addCaption("Tom", tomReply);
+        playTomVoice(replyAudio, tomReply);
+      }
     }
 
     // Replay button
@@ -600,26 +617,33 @@
       addCaption("Toi", msg);
 
       statusBadge.textContent = "Tom réfléchit...";
-      let tomReply = "Tranquille papi, chef !";
+      let tomReply = "";
       let replyAudio = "";
 
       try {
-        const formData = new FormData();
-        const fakeBlob = new Blob(["text:" + msg], { type: "text/plain" });
-        formData.append("audio", fakeBlob, "text.txt");
+        const res = await fetch("/api/call/turn", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: msg })
+        });
 
-        const res = await fetch("/api/call/turn", { method: "POST", body: formData });
         if (res.ok) {
           const data = await res.json();
-          tomReply = data.tom_text || data.text || tomReply;
+          tomReply = data.tom_text || data.text || "Tranquille chef, ça roule !";
           replyAudio = data.audio_url || "";
+        } else {
+          const errText = await res.text();
+          tomReply = `⚠️ Erreur serveur (${res.status}): ${errText.slice(0, 100)}`;
         }
       } catch (e) {
         console.error(e);
+        tomReply = `⚠️ Erreur réseau: ${e.message || e}`;
       }
 
-      addCaption("Tom", tomReply);
-      playTomVoice(replyAudio, tomReply);
+      if (tomReply) {
+        addCaption("Tom", tomReply);
+        playTomVoice(replyAudio, tomReply);
+      }
     }
 
     // Call Timer

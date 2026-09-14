@@ -1,7 +1,8 @@
 import os
 import time
-from fastapi import FastAPI, UploadFile, File
-from fastapi.responses import HTMLResponse, JSONResponse
+import base64
+from fastapi import FastAPI, Request, UploadFile, File
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from chef_tom import ChefTom
@@ -39,9 +40,6 @@ async def get_call_ui():
         index_path = os.path.join(BASE_DIR, "static", "index.html")
     with open(index_path, "r", encoding="utf-8") as f:
         return HTMLResponse(content=f.read())
-
-
-from fastapi.responses import FileResponse
 
 @app.get("/health")
 @app.get("/api/health")
@@ -88,27 +86,64 @@ async def start_call():
 
 @app.post("/api/call/turn")
 @app.post("/call/turn")
-async def call_turn(audio: UploadFile = File(...)):
-    """Processes user speech from microphone and returns Tom's short spoken response."""
+async def call_turn(request: Request):
+    """Processes user speech from microphone or text turn and returns Tom's short spoken response."""
     try:
-        audio_bytes = await audio.read()
-        if len(audio_bytes) < 5:
-            return JSONResponse(status_code=400, content={"error": "Audio trop court", "text": "...", "tom_text": "..."})
+        content_type = request.headers.get("content-type", "").lower()
+        audio_bytes = b""
+        filename = "speech.webm"
+        user_transcript = ""
 
-        # Check if text fallback was sent
-        if audio_bytes.startswith(b"text:"):
-            user_transcript = audio_bytes[5:].decode("utf-8")
+        if "application/json" in content_type:
+            body = await request.json()
+            if body.get("text"):
+                user_transcript = body["text"].strip()
+            elif body.get("audio_base64"):
+                raw_b64 = body["audio_base64"]
+                if "," in raw_b64:
+                    raw_b64 = raw_b64.split(",", 1)[1]
+                audio_bytes = base64.b64decode(raw_b64)
+                filename = body.get("filename", "speech.webm")
         else:
-            # Transcribe with Groq Whisper
-            try:
-                user_transcript = chef.transcribe(audio_bytes, filename=audio.filename or "input.webm")
-            except Exception as tr_err:
-                print(f"[Transcribe Error] {tr_err}")
-                user_transcript = ""
+            # Fallback for multipart/form-data
+            form = await request.form()
+            upload = form.get("audio")
+            if upload is not None:
+                if hasattr(upload, "read"):
+                    audio_bytes = await upload.read()
+                    filename = getattr(upload, "filename", "speech.webm") or "speech.webm"
+                elif isinstance(upload, str):
+                    audio_bytes = upload.encode("utf-8")
 
-        if not user_transcript.strip():
+        # If audio starts with text fallback
+        if audio_bytes.startswith(b"text:"):
+            user_transcript = audio_bytes[5:].decode("utf-8", errors="ignore").strip()
+
+        # If we have audio and no direct text transcript yet, transcribe with Groq Whisper
+        if not user_transcript and audio_bytes:
+            if len(audio_bytes) < 150:
+                # Too short for real speech
+                user_transcript = ""
+            else:
+                try:
+                    user_transcript = chef.transcribe(audio_bytes, filename=filename)
+                except Exception as tr_err:
+                    print(f"[Transcribe Error] {tr_err}")
+                    err_msg = f"⚠️ Erreur Whisper: {type(tr_err).__name__} ({str(tr_err)[:80]})"
+                    return {
+                        "user_text": "(erreur micro)",
+                        "tom_text": err_msg,
+                        "text": err_msg,
+                        "audio_url": ""
+                    }
+
+        if not user_transcript or not user_transcript.strip():
             fallback_msg = "Je fume là chef..."
-            audio_data_url = await chef.speak_to_base64_async(fallback_msg)
+            audio_data_url = ""
+            try:
+                audio_data_url = await chef.speak_to_base64_async(fallback_msg)
+            except Exception:
+                pass
             return {
                 "user_text": "(bruit / silence)",
                 "tom_text": fallback_msg,
@@ -135,13 +170,16 @@ async def call_turn(audio: UploadFile = File(...)):
 
     except Exception as e:
         print(f"[Call Turn Error] {e}")
-        safe_reply = "Tranquille papi, chef !"
-        return {
-            "user_text": "...",
-            "tom_text": safe_reply,
-            "text": safe_reply,
-            "audio_url": ""
-        }
+        err_msg = f"⚠️ Erreur serveur: {type(e).__name__} ({str(e)[:80]})"
+        return JSONResponse(
+            status_code=500,
+            content={
+                "user_text": "...",
+                "tom_text": err_msg,
+                "text": err_msg,
+                "audio_url": ""
+            }
+        )
 
 
 @app.post("/api/call/end")

@@ -119,7 +119,7 @@ class ChefTom:
                         return f.read()
                 except Exception:
                     pass
-        return "Tu es Chef Tom, pâtissier défoncé. Réponds en 1 phrase courte ou un mot. Dis cheeeeeeeeeeeeeeeeeeefff et paaaaaaaaapppppppiiiiiiiiii."
+        return "Tu es Chef Tom, pâtissier défoncé. Réponds en 1 phrase courte ou un mot. Dis chef et papi sans répéter de lettres."
 
     def build_system_message(self, user_query: str) -> str:
         rag_context = self.rag.query(user_query, top_k=2)
@@ -166,7 +166,7 @@ class ChefTom:
             raw_reply = response.choices[0].message.content or ""
             # Extract the first non-empty punchy phrase
             lines = [l.strip() for l in raw_reply.split("\n") if l.strip()]
-            reply = lines[0] if lines else "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !"
+            reply = lines[0] if lines else "Tranquille chef, ça roule !"
 
             # Update history
             self.history.append({"role": "user", "content": user_message})
@@ -178,7 +178,7 @@ class ChefTom:
 
         except Exception as e:
             print(f"[Groq Chat Error] {e}")
-            return "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !"
+            return f"⚠️ Erreur Groq: {type(e).__name__} ({str(e)[:80]})"
 
     def transcribe(self, audio_data: Union[str, BinaryIO, bytes], filename: str = "audio.webm") -> str:
         """Transcribes incoming microphone audio using Groq Whisper."""
