@@ -235,36 +235,84 @@
       captionsBox.scrollTop = captionsBox.scrollHeight;
     }
 
-    // Play Tom's voice audio
-    function playTomVoice(url) {
-      isTomSpeaking = true;
-      lastAudioUrl = url;
-      audioPlayer.src = url;
-      audioPlayer.load();
+    // Play Tom's voice audio with browser speech fallback
+    function playTomVoice(url, textFallback) {
+      if (url && url.length > 50) {
+        isTomSpeaking = true;
+        lastAudioUrl = url;
+        audioPlayer.src = url;
+        audioPlayer.load();
 
-      // Video: Talking
-      setVideoState("talking");
+        setVideoState("talking");
+        statusBadge.textContent = "Tom parle...";
+        statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        animateWaves(true, "#f59e0b");
 
-      statusBadge.textContent = "Tom parle...";
-      statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
-      animateWaves(true, "#f59e0b");
+        const playPromise = audioPlayer.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(err => {
+            console.warn("Audio play blocked, using browser speech fallback:", err);
+            speakBrowserFallback(textFallback);
+          });
+        }
 
-      const playPromise = audioPlayer.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(err => {
-          console.warn("Autoplay blocked:", err);
-          statusBadge.textContent = "Clique pour écouter Tom";
-        });
-      }
-
-      audioPlayer.onended = () => {
-        isTomSpeaking = false;
-        // When Tom finishes, he goes back to smoking and listening!
+        audioPlayer.onended = () => {
+          isTomSpeaking = false;
+          setVideoState("smoking");
+          statusBadge.textContent = "Tom fume et t'écoute...";
+          statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+          animateWaves(false);
+        };
+      } else if (textFallback) {
+        speakBrowserFallback(textFallback);
+      } else {
         setVideoState("smoking");
         statusBadge.textContent = "Tom fume et t'écoute...";
         statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
         animateWaves(false);
-      };
+      }
+    }
+
+    // Native browser speech synthesis fallback (French, high pitch stoner)
+    function speakBrowserFallback(text) {
+      if (!('speechSynthesis' in window) || !text) {
+        isTomSpeaking = false;
+        setVideoState("smoking");
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        isTomSpeaking = true;
+        setVideoState("talking");
+        statusBadge.textContent = "Tom parle...";
+        statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        animateWaves(true, "#f59e0b");
+
+        const clean = text.replace(/<[^>]+>/g, "").replace(/[*_#`]/g, "");
+        const utterance = new SpeechSynthesisUtterance(clean);
+        utterance.lang = "fr-FR";
+        utterance.pitch = 1.35;
+        utterance.rate = 0.85;
+
+        utterance.onend = () => {
+          isTomSpeaking = false;
+          setVideoState("smoking");
+          statusBadge.textContent = "Tom fume et t'écoute...";
+          statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+          animateWaves(false);
+        };
+        utterance.onerror = () => {
+          isTomSpeaking = false;
+          setVideoState("smoking");
+          animateWaves(false);
+        };
+
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        console.warn("Speech synthesis error:", err);
+        isTomSpeaking = false;
+        setVideoState("smoking");
+      }
     }
 
     // --- START CALL ---
@@ -297,18 +345,31 @@
         statusBadge.textContent = "Connexion...";
         statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
 
-        // Call server to start
-        const res = await fetch("/api/call/start", { method: "POST" });
-        const data = await res.json();
+        let greetingText = "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeefff, je fume là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !";
+        let greetingAudio = "";
+
+        try {
+          // Call server to start
+          const res = await fetch("/api/call/start", { method: "POST" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.text || data.tom_text) {
+              greetingText = data.text || data.tom_text;
+            }
+            if (data.audio_url) {
+              greetingAudio = data.audio_url;
+            }
+          }
+        } catch (callErr) {
+          console.warn("Call start API fallback:", callErr);
+        }
 
         // Start call timer
         startTimer();
-        addCaption("Tom", data.text);
+        addCaption("Tom", greetingText);
 
-        // Play Tom's greeting
-        if (data.audio_url) {
-          playTomVoice(data.audio_url);
-        }
+        // Play Tom's greeting (audio or voice fallback)
+        playTomVoice(greetingAudio, greetingText);
 
         // Start VAD monitoring loop
         startVADLoop();
@@ -331,13 +392,20 @@
       statusBadge.textContent = "Appel terminé";
       statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700";
 
+      let farewellText = "Allez, je file fumer cheeeeeeeeeeeeeeeeeeefff ! À plus paaaaaaaaapppppppiiiiiiiiii !";
+      let farewellAudio = "";
+
       try {
         const res = await fetch("/api/call/end", { method: "POST" });
-        const data = await res.json();
-        addCaption("Tom", data.text);
-        if (data.audio_url) {
-          playTomVoice(data.audio_url);
+        if (res.ok) {
+          const data = await res.json();
+          farewellText = data.text || data.tom_text || farewellText;
+          farewellAudio = data.audio_url || "";
         }
+      } catch (e) {}
+
+      addCaption("Tom", farewellText);
+      playTomVoice(farewellAudio, farewellText);
       } catch (e) {}
 
       if (micStream) {
@@ -460,32 +528,30 @@
       const formData = new FormData();
       formData.append("audio", blob, "speech.webm");
 
+      let userText = "";
+      let tomReply = "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !";
+      let replyAudio = "";
+
       try {
         const res = await fetch("/api/call/turn", {
           method: "POST",
           body: formData
         });
-        const data = await res.json();
-
-        if (data.user_text && data.user_text !== "(bruit / silence)") {
-          addCaption("Toi", data.user_text);
-        }
-        if (data.tom_text) {
-          addCaption("Tom", data.tom_text);
-        }
-
-        if (data.audio_url) {
-          playTomVoice(data.audio_url);
-        } else {
-          setVideoState("smoking");
-          statusBadge.textContent = "Tom fume et t'écoute...";
-          statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        if (res.ok) {
+          const data = await res.json();
+          userText = data.user_text || "";
+          tomReply = data.tom_text || data.text || tomReply;
+          replyAudio = data.audio_url || "";
         }
       } catch (err) {
-        console.error("Turn error:", err);
-        setVideoState("smoking");
-        statusBadge.textContent = "Tom fume et t'écoute...";
+        console.error("Turn network error:", err);
       }
+
+      if (userText && userText !== "(bruit / silence)" && userText !== "...") {
+        addCaption("Toi", userText);
+      }
+      addCaption("Tom", tomReply);
+      playTomVoice(replyAudio, tomReply);
     }
 
     // Replay button
@@ -516,18 +582,26 @@
       addCaption("Toi", msg);
 
       statusBadge.textContent = "Tom réfléchit...";
+      let tomReply = "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !";
+      let replyAudio = "";
+
       try {
         const formData = new FormData();
         const fakeBlob = new Blob(["text:" + msg], { type: "text/plain" });
         formData.append("audio", fakeBlob, "text.txt");
 
         const res = await fetch("/api/call/turn", { method: "POST", body: formData });
-        const data = await res.json();
-        if (data.tom_text) addCaption("Tom", data.tom_text);
-        if (data.audio_url) playTomVoice(data.audio_url);
+        if (res.ok) {
+          const data = await res.json();
+          tomReply = data.tom_text || data.text || tomReply;
+          replyAudio = data.audio_url || "";
+        }
       } catch (e) {
         console.error(e);
       }
+
+      addCaption("Tom", tomReply);
+      playTomVoice(replyAudio, tomReply);
     }
 
     // Call Timer

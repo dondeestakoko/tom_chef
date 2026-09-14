@@ -76,14 +76,20 @@ class RAGEngine:
         self.doc_lengths = []
         self.doc_freqs = {}
 
-        if not os.path.exists(self.knowledge_dir):
-            os.makedirs(self.knowledge_dir, exist_ok=True)
+        # Check potential paths for knowledge files
+        actual_dir = None
+        for candidate in [self.knowledge_dir, os.path.join(BASE_DIR, "knowledge"), os.path.join(BASE_DIR, "api", "knowledge"), "/var/task/knowledge", "/var/task/api/knowledge", "knowledge"]:
+            if candidate and os.path.exists(candidate) and os.path.isdir(candidate):
+                actual_dir = candidate
+                break
+
+        if not actual_dir:
             return
 
         supported_exts = ("*.txt", "*.md")
         files = []
         for ext in supported_exts:
-            files.extend(glob.glob(os.path.join(self.knowledge_dir, ext)))
+            files.extend(glob.glob(os.path.join(actual_dir, ext)))
 
         for file_path in files:
             filename = os.path.basename(file_path)

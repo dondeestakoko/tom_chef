@@ -87,16 +87,24 @@ class ChefTom:
         self.history: List[Dict[str, str]] = []
 
     def _load_persona(self) -> Dict:
-        if os.path.exists(self.persona_path):
-            with open(self.persona_path, "r", encoding="utf-8") as f:
-                return json.load(f)
+        for candidate in [self.persona_path, os.path.join(BASE_DIR, "persona.json"), os.path.join(BASE_DIR, "api", "persona.json"), "/var/task/persona.json", "/var/task/api/persona.json", "persona.json"]:
+            if candidate and os.path.exists(candidate):
+                try:
+                    with open(candidate, "r", encoding="utf-8") as f:
+                        return json.load(f)
+                except Exception:
+                    pass
         return {}
 
     def _load_prompt_template(self) -> str:
-        if os.path.exists(self.prompt_path):
-            with open(self.prompt_path, "r", encoding="utf-8") as f:
-                return f.read()
-        return "You are Tom, a stoned French pastry chef. Answer in 1 short sentence."
+        for candidate in [self.prompt_path, os.path.join(BASE_DIR, "prompts", "system_prompt.txt"), os.path.join(BASE_DIR, "api", "prompts", "system_prompt.txt"), "/var/task/prompts/system_prompt.txt", "/var/task/api/prompts/system_prompt.txt", "prompts/system_prompt.txt"]:
+            if candidate and os.path.exists(candidate):
+                try:
+                    with open(candidate, "r", encoding="utf-8") as f:
+                        return f.read()
+                except Exception:
+                    pass
+        return "Tu es Chef Tom, pâtissier défoncé. Réponds en 1 phrase courte ou un mot. Dis cheeeeeeeeeeeeeeeeeeefff et paaaaaaaaapppppppiiiiiiiiii."
 
     def build_system_message(self, user_query: str) -> str:
         rag_context = self.rag.query(user_query, top_k=2)
@@ -175,38 +183,44 @@ class ChefTom:
 
     async def speak_to_base64_async(self, text: str) -> str:
         """Generates realistic French male voice in memory and returns a base64 data URI."""
-        clean_speech = prepare_phonetics_for_speech(text)
-        communicate = edge_tts.Communicate(
-            clean_speech,
-            self.tts_voice,
-            pitch=self.pitch,
-            rate=self.rate
-        )
-        audio_bytes = bytearray()
         try:
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    audio_bytes.extend(chunk["data"])
-        except Exception as stream_err:
-            print(f"[TTS Stream Warning] {stream_err}")
-
-        # Fallback to temp file if stream is empty
-        if not audio_bytes:
-            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:
-                tmp_path = tmp.name
+            clean_speech = prepare_phonetics_for_speech(text)
+            communicate = edge_tts.Communicate(
+                clean_speech,
+                self.tts_voice,
+                pitch=self.pitch,
+                rate=self.rate
+            )
+            audio_bytes = bytearray()
             try:
-                await communicate.save(tmp_path)
-                with open(tmp_path, "rb") as f:
-                    audio_bytes = bytearray(f.read())
-            finally:
-                if os.path.exists(tmp_path):
-                    try:
-                        os.remove(tmp_path)
-                    except OSError:
-                        pass
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        audio_bytes.extend(chunk["data"])
+            except Exception as stream_err:
+                print(f"[TTS Stream Warning] {stream_err}")
 
-        b64 = base64.b64encode(bytes(audio_bytes)).decode("utf-8")
-        return f"data:audio/mp3;base64,{b64}"
+            # Fallback to temp file if stream is empty
+            if not audio_bytes:
+                with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:
+                    tmp_path = tmp.name
+                try:
+                    await communicate.save(tmp_path)
+                    with open(tmp_path, "rb") as f:
+                        audio_bytes = bytearray(f.read())
+                finally:
+                    if os.path.exists(tmp_path):
+                        try:
+                            os.remove(tmp_path)
+                        except OSError:
+                            pass
+
+            if audio_bytes:
+                b64 = base64.b64encode(bytes(audio_bytes)).decode("utf-8")
+                return f"data:audio/mp3;base64,{b64}"
+        except Exception as e:
+            print(f"[TTS Error] {e}")
+
+        return ""
 
     async def speak_async(self, text: str, output_path: str):
         """Generates realistic French male voice with clean phonetic elongation at +60Hz pitch."""

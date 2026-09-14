@@ -41,39 +41,62 @@ async def get_call_ui():
         return HTMLResponse(content=f.read())
 
 
+@app.get("/health")
+@app.get("/api/health")
+async def health_check():
+    return {"status": "ok", "chef": "ready"}
+
+
 @app.post("/api/call/start")
+@app.post("/call/start")
 async def start_call():
     """Starts call and returns Tom's audio greeting as base64."""
-    chef.reset_history()
-    greeting_text = (
-        "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeeeeeeeeeeeeefff, "
-        "je fume un truc là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !"
-    )
-    chef.history.append({"role": "assistant", "content": greeting_text})
+    try:
+        chef.reset_history()
+        greeting_text = (
+            "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeeeeeeeeeeeeefff, "
+            "je fume un truc là... dis-moi paaaaaaaaaaaaaaaaaaaaaaapppppppiiiiiiiiii !"
+        )
+        chef.history.append({"role": "assistant", "content": greeting_text})
 
-    # Generate speech in-memory
-    audio_data_url = await chef.speak_to_base64_async(greeting_text)
+        audio_data_url = ""
+        try:
+            audio_data_url = await chef.speak_to_base64_async(greeting_text)
+        except Exception as tts_err:
+            print(f"[TTS Error in start_call] {tts_err}")
 
-    return {
-        "text": greeting_text,
-        "audio_url": audio_data_url
-    }
+        return {
+            "text": greeting_text,
+            "audio_url": audio_data_url or ""
+        }
+    except Exception as e:
+        print(f"[Start Call Error] {e}")
+        fallback_greet = "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Dis-moi cheeeeeeeeeeeeeeeeeeefff !"
+        return {
+            "text": fallback_greet,
+            "audio_url": ""
+        }
 
 
 @app.post("/api/call/turn")
+@app.post("/call/turn")
 async def call_turn(audio: UploadFile = File(...)):
     """Processes user speech from microphone and returns Tom's short spoken response."""
     try:
         audio_bytes = await audio.read()
         if len(audio_bytes) < 5:
-            return JSONResponse(status_code=400, content={"error": "Audio trop court"})
+            return JSONResponse(status_code=400, content={"error": "Audio trop court", "text": "...", "tom_text": "..."})
 
         # Check if text fallback was sent
         if audio_bytes.startswith(b"text:"):
             user_transcript = audio_bytes[5:].decode("utf-8")
         else:
             # Transcribe with Groq Whisper
-            user_transcript = chef.transcribe(audio_bytes, filename=audio.filename or "input.webm")
+            try:
+                user_transcript = chef.transcribe(audio_bytes, filename=audio.filename or "input.webm")
+            except Exception as tr_err:
+                print(f"[Transcribe Error] {tr_err}")
+                user_transcript = ""
 
         if not user_transcript.strip():
             fallback_msg = "Je fume là cheeeeeeeeeeeeeeeeeeefff..."
@@ -81,35 +104,53 @@ async def call_turn(audio: UploadFile = File(...)):
             return {
                 "user_text": "(bruit / silence)",
                 "tom_text": fallback_msg,
-                "audio_url": audio_data_url
+                "text": fallback_msg,
+                "audio_url": audio_data_url or ""
             }
 
         # Generate Tom's brief response via Groq openai/gpt-oss-20b
         tom_reply = chef.chat(user_transcript)
 
         # Synthesize French male voice at +60Hz pitch in-memory
-        audio_data_url = await chef.speak_to_base64_async(tom_reply)
+        audio_data_url = ""
+        try:
+            audio_data_url = await chef.speak_to_base64_async(tom_reply)
+        except Exception as tts_err:
+            print(f"[TTS Error in call_turn] {tts_err}")
 
         return {
             "user_text": user_transcript,
             "tom_text": tom_reply,
-            "audio_url": audio_data_url
+            "text": tom_reply,
+            "audio_url": audio_data_url or ""
         }
 
     except Exception as e:
         print(f"[Call Turn Error] {e}")
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        safe_reply = "Tranquille paaaaaaaaapppppppiiiiiiiiii, cheeeeeeeeeeeeeeeeeeefff !"
+        return {
+            "user_text": "...",
+            "tom_text": safe_reply,
+            "text": safe_reply,
+            "audio_url": ""
+        }
 
 
 @app.post("/api/call/end")
+@app.post("/call/end")
 async def end_call():
     """Hangs up the call."""
     farewell = "Allez, je file fumer cheeeeeeeeeeeeeeeeeeefff ! À plus paaaaaaaaapppppppiiiiiiiiii !"
-    audio_data_url = await chef.speak_to_base64_async(farewell)
+    audio_data_url = ""
+    try:
+        audio_data_url = await chef.speak_to_base64_async(farewell)
+    except Exception as tts_err:
+        print(f"[TTS Error in end_call] {tts_err}")
     chef.reset_history()
     return {
         "text": farewell,
-        "audio_url": audio_data_url
+        "tom_text": farewell,
+        "audio_url": audio_data_url or ""
     }
 
 
