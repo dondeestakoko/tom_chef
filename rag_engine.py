@@ -14,6 +14,9 @@ def strip_accents(s: str) -> str:
     )
 
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
 class RAGEngine:
     """
     Expert RAG Engine optimized for bilingual French/English culinary knowledge.
@@ -21,7 +24,10 @@ class RAGEngine:
     """
 
     def __init__(self, knowledge_dir: str = "knowledge", chunk_size: int = 450):
-        self.knowledge_dir = knowledge_dir
+        if not os.path.isabs(knowledge_dir):
+            self.knowledge_dir = os.path.join(BASE_DIR, knowledge_dir)
+        else:
+            self.knowledge_dir = knowledge_dir
         self.chunk_size = chunk_size
         self.chunks: List[Dict[str, Any]] = []
         self.doc_lengths: List[int] = []

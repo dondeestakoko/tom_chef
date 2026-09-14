@@ -6,6 +6,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from chef_tom import ChefTom
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 app = FastAPI(title="Appel avec Chef Tom")
 
 app.add_middleware(
@@ -16,11 +18,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-os.makedirs("static", exist_ok=True)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Resolve directories safely (support both public/ for Vercel and static/ for local)
+STATIC_DIR = os.path.join(BASE_DIR, "public") if os.path.exists(os.path.join(BASE_DIR, "public")) else os.path.join(BASE_DIR, "static")
+GIFS_DIR = os.path.join(BASE_DIR, "public", "gifs") if os.path.exists(os.path.join(BASE_DIR, "public", "gifs")) else os.path.join(BASE_DIR, "gifs")
 
-os.makedirs("gifs", exist_ok=True)
-app.mount("/gifs", StaticFiles(directory="gifs"), name="gifs")
+if os.path.exists(STATIC_DIR):
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+if os.path.exists(GIFS_DIR):
+    app.mount("/gifs", StaticFiles(directory=GIFS_DIR), name="gifs")
 
 # Chef Tom instance (Groq openai/gpt-oss-20b + 60% pitch male voice)
 chef = ChefTom(pitch="+60Hz")
@@ -28,14 +34,16 @@ chef = ChefTom(pitch="+60Hz")
 
 @app.get("/", response_class=HTMLResponse)
 async def get_call_ui():
-    index_path = os.path.join("static", "index.html")
+    index_path = os.path.join(STATIC_DIR, "index.html")
+    if not os.path.exists(index_path):
+        index_path = os.path.join(BASE_DIR, "static", "index.html")
     with open(index_path, "r", encoding="utf-8") as f:
         return HTMLResponse(content=f.read())
 
 
 @app.post("/api/call/start")
 async def start_call():
-    """Starts call and returns Tom's audio greeting."""
+    """Starts call and returns Tom's audio greeting as base64."""
     chef.reset_history()
     greeting_text = (
         "sawa di khaaaaaaaaaaaaaaaaaaaaaaaaap ! Allô cheeeeeeeeeeeeeeeeeeeeeeeeeeeeeefff, "
@@ -43,13 +51,12 @@ async def start_call():
     )
     chef.history.append({"role": "assistant", "content": greeting_text})
 
-    # Generate speech
-    audio_path = "static/tom_greeting.mp3"
-    await chef.speak_async(greeting_text, output_path=audio_path)
+    # Generate speech in-memory
+    audio_data_url = await chef.speak_to_base64_async(greeting_text)
 
     return {
         "text": greeting_text,
-        "audio_url": f"/{audio_path}?t={int(time.time())}"
+        "audio_url": audio_data_url
     }
 
 
@@ -70,25 +77,23 @@ async def call_turn(audio: UploadFile = File(...)):
 
         if not user_transcript.strip():
             fallback_msg = "Je fume là cheeeeeeeeeeeeeeeeeeefff..."
-            reply_file = f"static/tom_reply_{int(time.time())}.mp3"
-            await chef.speak_async(fallback_msg, reply_file)
+            audio_data_url = await chef.speak_to_base64_async(fallback_msg)
             return {
                 "user_text": "(bruit / silence)",
                 "tom_text": fallback_msg,
-                "audio_url": f"/{reply_file}"
+                "audio_url": audio_data_url
             }
 
         # Generate Tom's brief response via Groq openai/gpt-oss-20b
         tom_reply = chef.chat(user_transcript)
 
-        # Synthesize French male voice at +60Hz pitch
-        reply_file = f"static/tom_reply_{int(time.time())}.mp3"
-        await chef.speak_async(tom_reply, reply_file)
+        # Synthesize French male voice at +60Hz pitch in-memory
+        audio_data_url = await chef.speak_to_base64_async(tom_reply)
 
         return {
             "user_text": user_transcript,
             "tom_text": tom_reply,
-            "audio_url": f"/{reply_file}"
+            "audio_url": audio_data_url
         }
 
     except Exception as e:
@@ -100,15 +105,15 @@ async def call_turn(audio: UploadFile = File(...)):
 async def end_call():
     """Hangs up the call."""
     farewell = "Allez, je file fumer cheeeeeeeeeeeeeeeeeeefff ! À plus paaaaaaaaapppppppiiiiiiiiii !"
-    farewell_file = "static/tom_farewell.mp3"
-    await chef.speak_async(farewell, farewell_file)
+    audio_data_url = await chef.speak_to_base64_async(farewell)
     chef.reset_history()
     return {
         "text": farewell,
-        "audio_url": f"/{farewell_file}?t={int(time.time())}"
+        "audio_url": audio_data_url
     }
 
 
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
+

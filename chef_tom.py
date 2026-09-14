@@ -2,6 +2,8 @@ import json
 import os
 import re
 import asyncio
+import base64
+import tempfile
 from typing import List, Dict, Optional, Union, BinaryIO
 from dotenv import load_dotenv
 from groq import Groq
@@ -10,6 +12,8 @@ import edge_tts
 from rag_engine import RAGEngine
 
 load_dotenv()
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def prepare_phonetics_for_speech(text: str) -> str:
@@ -64,14 +68,16 @@ class ChefTom:
         self.tts_voice = tts_voice
         self.pitch = pitch
         self.rate = rate
-        self.persona_path = persona_path
-        self.prompt_path = prompt_path
+
+        self.persona_path = persona_path if os.path.isabs(persona_path) else os.path.join(BASE_DIR, persona_path)
+        self.prompt_path = prompt_path if os.path.isabs(prompt_path) else os.path.join(BASE_DIR, prompt_path)
+        resolved_knowledge = knowledge_dir if os.path.isabs(knowledge_dir) else os.path.join(BASE_DIR, knowledge_dir)
 
         # Initialize Groq client
         self.client = Groq(api_key=self.groq_api_key) if self.groq_api_key else None
 
         # Initialize RAG
-        self.rag = RAGEngine(knowledge_dir=knowledge_dir)
+        self.rag = RAGEngine(knowledge_dir=resolved_knowledge)
 
         # Load Persona and Prompt Template
         self.persona = self._load_persona()
@@ -166,6 +172,41 @@ class ChefTom:
             temperature=0.0
         )
         return transcription.text.strip()
+
+    async def speak_to_base64_async(self, text: str) -> str:
+        """Generates realistic French male voice in memory and returns a base64 data URI."""
+        clean_speech = prepare_phonetics_for_speech(text)
+        communicate = edge_tts.Communicate(
+            clean_speech,
+            self.tts_voice,
+            pitch=self.pitch,
+            rate=self.rate
+        )
+        audio_bytes = bytearray()
+        try:
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_bytes.extend(chunk["data"])
+        except Exception as stream_err:
+            print(f"[TTS Stream Warning] {stream_err}")
+
+        # Fallback to temp file if stream is empty
+        if not audio_bytes:
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:
+                tmp_path = tmp.name
+            try:
+                await communicate.save(tmp_path)
+                with open(tmp_path, "rb") as f:
+                    audio_bytes = bytearray(f.read())
+            finally:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
+
+        b64 = base64.b64encode(bytes(audio_bytes)).decode("utf-8")
+        return f"data:audio/mp3;base64,{b64}"
 
     async def speak_async(self, text: str, output_path: str):
         """Generates realistic French male voice with clean phonetic elongation at +60Hz pitch."""
