@@ -66,8 +66,8 @@ if os.path.exists(STATIC_DIR):
 if os.path.exists(GIFS_DIR):
     app.mount("/gifs", StaticFiles(directory=GIFS_DIR), name="gifs")
 
-# Chef Tom instance (Groq openai/gpt-oss-20b + 60% pitch male voice)
-chef = ChefTom(pitch="+60Hz")
+# Chef Tom instance (Groq openai/gpt-oss-20b + normal pitch male voice, upbeat rate)
+chef = ChefTom(pitch="+0Hz", rate="+10%")
 
 # Preload greeting MP3 as base64 so start_call returns it directly in memory
 GREETING_AUDIO_B64 = ""
@@ -131,7 +131,7 @@ async def start_call():
     """Starts call and returns Tom's audio greeting."""
     chef.reset_history()
     greeting_text = (
-        "Sawa di khap ! Allô chef, je fume un truc là... Dis-moi papi !"
+        "Sawa di khap ! Bonjour chef ! C'est Tom, en direct du Lancaster aux Champs-Élysées ! Comment tu vas aujourd'hui ?"
     )
     chef.history.append({"role": "assistant", "content": greeting_text})
 
@@ -251,7 +251,7 @@ async def call_turn(request: Request):
 @app.post("/api/index.py/end")
 async def end_call():
     """Hangs up the call."""
-    farewell = "Allez, je file fumer chef ! À plus papi !"
+    farewell = "Allez, je retourne à mes pâtisseries chef ! Passe une magnifique journée et à très vite au Lancaster !"
     audio_data_url = ""
     try:
         audio_data_url = await chef.speak_to_base64_async(farewell)

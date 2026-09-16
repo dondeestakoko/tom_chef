@@ -57,11 +57,11 @@ def prepare_phonetics_for_speech(text: str) -> str:
 
 class ChefTom:
     """
-    AI Chef Tom - The French Pastry Chef Persona.
-    - LLM: Groq `openai/gpt-oss-20b` with hidden reasoning for instantaneous concise answers
+    AI Chef Tom - The French Pastry Chef at Hôtel Lancaster Paris (5 étoiles).
+    - LLM: Groq `openai/gpt-oss-20b` for natural, joyful, and engaging conversation
     - Whisper: Groq `whisper-large-v3-turbo`
-    - Voice: High-fidelity French Male Voice at +60Hz pitch (edge-tts `fr-FR-HenriNeural`)
-    - Demeanor: Heavily stoned, speaks very little, always smoking, elongated words
+    - Voice: High-fidelity natural French Male Voice at normal pitch (edge-tts `fr-FR-HenriNeural`)
+    - Demeanor: Joyful, always happy, speaks in an upbeat cadence, hates conflicts, loves women, works at Hôtel Lancaster
     - RAG: Pastry knowledge retriever
     """
 
@@ -71,8 +71,8 @@ class ChefTom:
         model: str = "openai/gpt-oss-20b",
         whisper_model: str = "whisper-large-v3-turbo",
         tts_voice: str = "fr-FR-HenriNeural",
-        pitch: str = "+60Hz",  # Pitch 60%
-        rate: str = "-6%",     # Slow, relaxed stoner cadence
+        pitch: str = "+0Hz",   # Normal masculine pitch (not high!)
+        rate: str = "+10%",    # Lively, slightly quicker cadence because he is always happy
         persona_path: str = "persona.json",
         prompt_path: str = "prompts/system_prompt.txt",
         knowledge_dir: str = "knowledge",
@@ -119,7 +119,7 @@ class ChefTom:
                         return f.read()
                 except Exception:
                     pass
-        return "Tu es Chef Tom, pâtissier défoncé. Réponds en 1 phrase courte ou un mot. Dis chef et papi sans répéter de lettres."
+        return "Tu es Chef Tom, le chef pâtissier de l'Hôtel Lancaster aux Champs-Élysées. Tu es toujours joyeux, positif, tu détestes les conflits et tu as une conversation naturelle et chaleureuse."
 
     def build_system_message(self, user_query: str) -> str:
         rag_context = self.rag.query(user_query, top_k=2)
@@ -134,7 +134,7 @@ class ChefTom:
         return self.client
 
     def chat(self, user_message: str) -> str:
-        """Sends user message to Groq (openai/gpt-oss-20b) and gets a brief 1-phrase response."""
+        """Sends user message to Groq (openai/gpt-oss-20b) and gets a natural conversational response."""
         client = self.get_client()
         if not client:
             return "⚠️ Clé GROQ_API_KEY manquante sur Vercel chef."
@@ -164,9 +164,10 @@ class ChefTom:
                 response = self.client.chat.completions.create(**kwargs)
 
             raw_reply = response.choices[0].message.content or ""
-            # Extract the first non-empty punchy phrase
-            lines = [l.strip() for l in raw_reply.split("\n") if l.strip()]
-            reply = lines[0] if lines else "Tranquille chef, ça roule !"
+            # Join lines into natural fluid conversational speech
+            reply = " ".join([l.strip() for l in raw_reply.split("\n") if l.strip()])
+            if not reply:
+                reply = "Avec grand plaisir chef, tout va pour le mieux au Lancaster !"
 
             # Update history
             self.history.append({"role": "user", "content": user_message})

@@ -72,7 +72,7 @@
       </div>
 
       <h1 class="text-2xl font-bold text-slate-100 tracking-tight mt-1">Chef Tom</h1>
-      <p class="text-amber-400 font-medium text-xs mt-0.5">Pâtissier • En train de fumer derrière</p>
+      <p class="text-amber-400 font-medium text-xs mt-0.5">Chef Pâtissier • Hôtel Lancaster Paris ⭐️⭐️⭐️⭐️⭐️</p>
 
       <!-- Dynamic Status Badge & Live Timer -->
       <div id="status-badge" class="mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 transition-all">
@@ -259,7 +259,7 @@
         audioPlayer.onended = () => {
           isTomSpeaking = false;
           setVideoState("smoking");
-          statusBadge.textContent = "Tom fume et t'écoute...";
+          statusBadge.textContent = "Tom t'écoute avec le sourire...";
           statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
           animateWaves(false);
         };
@@ -267,7 +267,7 @@
         speakBrowserFallback(textFallback);
       } else {
         setVideoState("smoking");
-        statusBadge.textContent = "Tom fume et t'écoute...";
+        statusBadge.textContent = "Tom t'écoute avec le sourire...";
         statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
         animateWaves(false);
       }
@@ -298,8 +298,8 @@
 
         const utterance = new SpeechSynthesisUtterance(clean);
         utterance.lang = "fr-FR";
-        utterance.pitch = 0.65;  // Force deep masculine pitch (never woman)
-        utterance.rate = 0.88;   // Relaxed cadence
+        utterance.pitch = 0.9;   // Normal masculine pitch (not high!)
+        utterance.rate = 1.05;   // Lively, slightly quicker cadence because he is always happy!
 
         // Prioritize French MALE voice strictly
         const voices = window.speechSynthesis.getVoices();
@@ -316,7 +316,7 @@
         utterance.onend = () => {
           isTomSpeaking = false;
           setVideoState("smoking");
-          statusBadge.textContent = "Tom fume et t'écoute...";
+          statusBadge.textContent = "Tom t'écoute avec le sourire...";
           statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
           animateWaves(false);
         };
@@ -364,7 +364,7 @@
         statusBadge.textContent = "Connexion...";
         statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
 
-        let greetingText = "Sawa di khap ! Allô chef, je fume un truc là... Dis-moi papi !";
+        let greetingText = "Sawa di khap ! Bonjour chef ! C'est Tom, en direct du Lancaster aux Champs-Élysées ! Comment tu vas aujourd'hui ?";
         let greetingAudio = "/tom_greeting.mp3";
 
         try {
@@ -414,7 +414,7 @@
       statusBadge.textContent = "Appel terminé";
       statusBadge.className = "mt-2.5 px-4 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700";
 
-      let farewellText = "Allez, je file fumer chef ! À plus papi !";
+      let farewellText = "Allez, je retourne à mes pâtisseries chef ! Passe une magnifique journée et à très vite au Lancaster !";
       let farewellAudio = "";
 
       try {
