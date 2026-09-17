@@ -58,10 +58,10 @@ def prepare_phonetics_for_speech(text: str) -> str:
 class ChefTom:
     """
     AI Chef Tom - The French Pastry Chef at Hôtel Lancaster Paris (5 étoiles).
-    - LLM: Groq `openai/gpt-oss-20b` for natural, joyful, and engaging conversation
+    - LLM: Groq `openai/gpt-oss-20b` for stoned, mellow one-liner conversation
     - Whisper: Groq `whisper-large-v3-turbo`
     - Voice: High-fidelity natural French Male Voice at normal pitch (edge-tts `fr-FR-HenriNeural`)
-    - Demeanor: Joyful, always happy, speaks in an upbeat cadence, hates conflicts, loves women, works at Hôtel Lancaster
+    - Demeanor: Stoned, mellow, never serious, one sentence max (except recipes), hates conflicts, loves women
     - RAG: Pastry knowledge retriever
     """
 
@@ -71,8 +71,8 @@ class ChefTom:
         model: str = "openai/gpt-oss-20b",
         whisper_model: str = "whisper-large-v3-turbo",
         tts_voice: str = "fr-FR-HenriNeural",
-        pitch: str = "+0Hz",   # Normal masculine pitch (not high!)
-        rate: str = "+10%",    # Lively, slightly quicker cadence because he is always happy
+        pitch: str = "+0Hz",   # Normal masculine pitch
+        rate: str = "-5%",     # Slightly slower: stoned, mellow, relaxed cadence
         persona_path: str = "persona.json",
         prompt_path: str = "prompts/system_prompt.txt",
         knowledge_dir: str = "knowledge",
